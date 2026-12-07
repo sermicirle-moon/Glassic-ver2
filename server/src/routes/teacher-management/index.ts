@@ -3,8 +3,21 @@ import type { Request, Response } from "express";
 import { prisma } from "../../service/prisma.js";
 import { requireAdmin } from "../../middlewares/require-admin.js";
 import { NotFoundError } from "@xen-tickets/common";
+import { getMyTeacherProfileRouter } from "./get-my-teacher-profile.js";
+import { getMyClassesRouter } from "./get-my-classes.js";
+import { teacherAttendanceRouter } from "./teacher-attendance.js";   
+import { teacherGradesRouter } from "./teacher-grades.js";
+import { teacherPostsRouter } from "./teacher-posts.js";
 
 const router = express.Router();
+
+// Đặt route /me lên trên cùng trước các route có :teacherId
+router.use(getMyTeacherProfileRouter);
+router.use(getMyClassesRouter);
+router.use(teacherAttendanceRouter);
+router.use(teacherGradesRouter);
+router.use(teacherPostsRouter);
+
 router.get("/api/users/teachers", requireAdmin, async (req: Request, res: Response) => {
     const teachers = await prisma.teacher.findMany({
         orderBy: { teacherId: 'asc' }
