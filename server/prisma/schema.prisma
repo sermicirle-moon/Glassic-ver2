@@ -33,6 +33,12 @@ enum AttendanceState {
   EXCUSED
 }
 
+enum PostCategory {
+  ANNOUNCEMENT
+  MATERIAL
+  ASSIGNMENT
+}
+
 // ================= MODELS =================
 
 model User {
@@ -60,6 +66,8 @@ model Teacher {
   user            User     @relation(fields: [userId], references: [userId])
   
   homeroomClasses Class[]  
+
+  posts           Post[]
 }
 
 model Student {
@@ -77,6 +85,8 @@ model Student {
   enrollments     Student_Class[]
   
   attendance      AttendanceRecord[]
+
+  grades          Grade[]
 }
 
 model Class {
@@ -95,6 +105,10 @@ model Class {
   enrollments       Student_Class[]
 
   schedules         Schedule[]
+
+  grades            Grade[]
+
+  posts             Post[]
 }
 
 model Student_Class {
@@ -135,4 +149,36 @@ model AttendanceRecord {
   student      Student         @relation(fields: [studentId], references: [studentId])
 
   @@unique([scheduleId, studentId])
+}
+
+model Grade {
+  id             Int      @id @default(autoincrement())
+  studentId      String
+  classId        String
+  midtermScore   Float?
+  finalScore     Float?
+  averageScore   Float?
+  comment        String?
+  updatedAt      DateTime @updatedAt
+
+  student        Student  @relation(fields: [studentId], references: [studentId])
+  class          Class    @relation(fields: [classId], references: [classId])
+
+  @@unique([studentId, classId])
+}
+
+model Post {
+  id            Int          @id @default(autoincrement())
+  title         String
+  content       String
+  category      PostCategory @default(ANNOUNCEMENT)
+  attachmentUrl String?
+  isPinned      Boolean      @default(false)
+  classId       String
+  teacherId     String
+  createdAt     DateTime     @default(now())
+  updatedAt     DateTime     @updatedAt
+
+  class         Class        @relation(fields: [classId], references: [classId])
+  teacher       Teacher      @relation(fields: [teacherId], references: [teacherId])
 }
