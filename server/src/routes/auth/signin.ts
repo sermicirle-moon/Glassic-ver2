@@ -5,6 +5,7 @@ import jwt from "jsonwebtoken";
 import { validateRequest, BadRequestError } from "@xen-tickets/common";
 import { prisma } from "../../service/prisma.js";
 import { Password } from "../../service/password.js";
+import { isAdminRole } from "../../middlewares/require-super-admin.js";
 
 const router = express.Router();
 
@@ -44,7 +45,13 @@ router.post(
       }
     });
 
-    if (!existingUser || existingUser.role.toUpperCase() !== loginRole) {
+    const existingRole = existingUser?.role.toUpperCase();
+    const roleMatches =
+      loginRole === "ADMIN"
+        ? isAdminRole(existingRole)
+        : existingRole === loginRole;
+
+    if (!existingUser || !roleMatches) {
       throw new BadRequestError("Mã ID, mật khẩu hoặc vai trò không chính xác");
     }
 

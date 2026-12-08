@@ -1,9 +1,30 @@
+import { useState, useEffect } from 'react';
 import Link from 'next/link';
+import axios from 'axios';
 import AdminDashboard from '../components/admin/AdminDashboard';
 import TeacherDashboard from '../components/teacher/TeacherDashboard';
 import StudentDashboard from '../components/student/StudentDashboard';
+import { isAdminRole } from '../utils/roles';
 
 const LandingPage = ({ currentUser }) => {
+  const [requiresSetup, setRequiresSetup] = useState(false);
+
+  useEffect(() => {
+    if (currentUser) return;
+    let active = true;
+    axios
+      .get('/api/users/setup-status')
+      .then(({ data }) => {
+        if (active && data?.requiresSetup) {
+          setRequiresSetup(true);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [currentUser]);
+
   // 1. Trường hợp CHƯA ĐĂNG NHẬP
   if (!currentUser) {
     return (
@@ -17,9 +38,11 @@ const LandingPage = ({ currentUser }) => {
             <Link href="/auth/signin" className="btn btn-dark btn-sm rounded-1 px-4 py-2">
               Đăng Nhập
             </Link>
-            <Link href="/auth/signup" className="btn btn-outline-secondary btn-sm rounded-1 px-4 py-2">
-              Đăng Ký Admin
-            </Link>
+            {requiresSetup && (
+              <Link href="/auth/signup" className="btn btn-outline-secondary btn-sm rounded-1 px-4 py-2">
+                Khởi Tạo Super Admin
+              </Link>
+            )}
           </div>
         </div>
 
@@ -53,8 +76,8 @@ const LandingPage = ({ currentUser }) => {
     );
   }
 
-  // 2. MÀN HÌNH CHÍNH DÀNH CHO ADMIN
-  if (currentUser.role === 'ADMIN') {
+  // 2. MÀN HÌNH CHÍNH DÀNH CHO ADMIN / SUPER_ADMIN
+  if (isAdminRole(currentUser.role)) {
     return <AdminDashboard currentUser={currentUser} />;
   }
 

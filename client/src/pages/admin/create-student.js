@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Router from 'next/router';
 import Link from 'next/link';
 import useRequest from '../../hooks/use-request';
+import { isAdminRole } from '../../utils/roles';
 
 export default ({ currentUser }) => {
   const [formData, setFormData] = useState({
@@ -36,7 +37,7 @@ export default ({ currentUser }) => {
     await doRequest();
   };
 
-  if (currentUser && currentUser.role !== 'ADMIN') {
+  if (!currentUser || !isAdminRole(currentUser.role)) {
     return (
       <div className="container py-5 text-center">
         <div className="alert alert-danger p-4 rounded-1 border">

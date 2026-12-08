@@ -12,6 +12,7 @@ import { teacherManagementRouter } from "./routes/teacher-management/index.js";
 import { studentManagementRouter } from "./routes/student-management/index.js";
 import { classManagementRouter } from "./routes/class-management/index.js";
 import { scheduleManagementRouter } from "./routes/schedule-management/index.js";
+import { adminManagementRouter } from "./routes/admin-management/index.js";
 
 const app = express();
 
@@ -69,6 +70,7 @@ app.use(signoutRouter);
 app.use(currentUserRouter);
 
 // Đăng ký các routes quản lý
+app.use(adminManagementRouter);
 app.use(teacherManagementRouter);
 app.use(studentManagementRouter);
 app.use(classManagementRouter);
@@ -92,8 +94,9 @@ const start = async () => {
         await prisma.$connect();
         console.log("Đã kết nối thành công tới Database!");
 
-        const server = app.listen(3000, () => {
-            console.log("Server đang lắng nghe trên port 3000!");
+        const PORT = Number(process.env.PORT) || 3000;
+        const server = app.listen(PORT, () => {
+            console.log(`Server đang lắng nghe trên port ${PORT}!`);
         });
 
         // Graceful shutdown khi Kubernetes xoay vòng Pod

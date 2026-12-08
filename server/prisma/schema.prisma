@@ -9,6 +9,7 @@ datasource db {
 
 // ================= ENUMS =================
 enum Role {
+  SUPER_ADMIN
   ADMIN
   TEACHER
   STUDENT
@@ -45,6 +46,7 @@ model User {
   id        Int      @id @default(autoincrement())
   userId    String   @unique 
   username  String  
+  email     String?  @unique
   password  String
   role      Role     @default(STUDENT)
   createdAt DateTime @default(now())
