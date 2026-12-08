@@ -1,0 +1,112 @@
+# Zero-Trust NetworkPolicies scoped strictly to Glassic pods (app.kubernetes.io/part-of: glassic)
+# Không ảnh hưởng tới các workload khác đang chạy trong namespace default.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: glassic-default-deny
+spec:
+  podSelector:
+    matchLabels:
+      app.kubernetes.io/part-of: glassic
+  policyTypes:
+    - Ingress
+    - Egress
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: glassic-server-netpol
+spec:
+  podSelector:
+    matchLabels:
+      app: server
+      app.kubernetes.io/part-of: glassic
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Cho phép Nginx Ingress Controller chuyển tiếp request /api/users/*
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000
+    # Cho phép Client Pod gọi API nội bộ khi render SSR
+    - from:
+        - podSelector:
+            matchLabels:
+              app: client
+              app.kubernetes.io/part-of: glassic
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    # Cho phép phân giải DNS nội bộ (CoreDNS)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Chỉ cho phép kết nối ra cổng PostgreSQL (5432) tới host DB
+    - to:
+        - ipBlock:
+            cidr: 0.0.0.0/0
+      ports:
+        - protocol: TCP
+          port: 5432
+---
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: glassic-client-netpol
+spec:
+  podSelector:
+    matchLabels:
+      app: client
+      app.kubernetes.io/part-of: glassic
+  policyTypes:
+    - Ingress
+    - Egress
+  ingress:
+    # Chỉ cho phép Nginx Ingress Controller truy cập vào Client Pod
+    - from:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: ingress-nginx
+        - namespaceSelector: {}
+          podSelector:
+            matchLabels:
+              app.kubernetes.io/name: ingress-nginx
+      ports:
+        - protocol: TCP
+          port: 3000
+  egress:
+    # Cho phép phân giải DNS nội bộ (CoreDNS)
+    - to:
+        - namespaceSelector:
+            matchLabels:
+              kubernetes.io/metadata.name: kube-system
+      ports:
+        - protocol: UDP
+          port: 53
+        - protocol: TCP
+          port: 53
+    # Chỉ cho phép Client gọi nội bộ tới Server Pod (SSR)
+    - to:
+        - podSelector:
+            matchLabels:
+              app: server
+              app.kubernetes.io/part-of: glassic
+      ports:
+        - protocol: TCP
+          port: 3000
