@@ -1,48 +1,122 @@
+import crypto from "crypto";
 import express from "express";
 import { body } from "express-validator";
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
-import { validateRequest, BadRequestError } from '@xen-tickets/common';
+import { Role } from "@prisma/client";
+import { validateRequest, BadRequestError } from "@xen-tickets/common";
 import { prisma } from "../../service/prisma.js";
 import { Password } from "../../service/password.js";
 import { UserService } from "../../service/user-service.js";
-import { requireAdmin } from "../../middlewares/require-admin.js";
 
 const router = express.Router();
 
+const ADMIN_ROLES: Role[] = [Role.SUPER_ADMIN, Role.ADMIN];
+
+const safeCompareKey = (provided: string, expected: string): boolean => {
+    const a = Buffer.from(provided, "utf8");
+    const b = Buffer.from(expected, "utf8");
+    if (a.length !== b.length) return false;
+    return crypto.timingSafeEqual(a, b);
+};
+
+// Kiểm tra trạng thái khởi tạo ban đầu của hệ thống (công khai)
+router.get("/api/users/setup-status", async (_req: Request, res: Response) => {
+    const adminCount = await prisma.user.count({
+        where: { role: { in: ADMIN_ROLES } }
+    });
+
+    res.status(200).send({
+        requiresSetup: adminCount === 0,
+        requiresSetupKey: Boolean(process.env.ADMIN_SETUP_KEY?.trim())
+    });
+});
+
+// Khởi tạo duy nhất 1 tài khoản SUPER_ADMIN đầu tiên khi hệ thống chưa có quản trị viên nào
 router.post("/api/users/signup", [
-    body('username')
+    body("username")
         .trim()
         .notEmpty()
-        .withMessage('Username không được để trống')
+        .withMessage("Tên tài khoản không được để trống")
         .isLength({ min: 3, max: 30 })
-        .withMessage('Username phải có độ dài từ 3 đến 30 ký tự'),
-    body('password')
+        .withMessage("Tên tài khoản phải có độ dài từ 3 đến 30 ký tự"),
+    body("password")
         .trim()
         .notEmpty()
-        .withMessage('Mật khẩu không được để trống')
+        .withMessage("Mật khẩu không được để trống")
         .isLength({ min: 6 })
-        .withMessage('Mật khẩu phải có ít nhất 6 ký tự')
+        .withMessage("Mật khẩu phải có ít nhất 6 ký tự"),
+    body("email")
+        .optional({ values: "falsy" })
+        .trim()
+        .isEmail()
+        .withMessage("Email không hợp lệ")
 ], validateRequest, async (req: Request, res: Response) => {
-    const { username, password, userId: customUserId } = req.body;
+    const { username, password, email, setupKey, userId: customUserId } = req.body;
+
+    // 1. Khóa hoàn toàn cổng đăng ký công khai nếu hệ thống đã có ít nhất 1 tài khoản quản trị
+    const existingAdminCount = await prisma.user.count({
+        where: { role: { in: ADMIN_ROLES } }
+    });
+    if (existingAdminCount > 0) {
+        res.status(403).send({
+            errors: [
+                {
+                    message:
+                        "Hệ thống đã được khởi tạo Quản trị viên tối cao. Chức năng đăng ký công khai đã bị khóa."
+                }
+            ]
+        });
+        return;
+    }
+
+    // 2. Nếu server có đặt ADMIN_SETUP_KEY, bắt buộc xác thực bằng timingSafeEqual
+    const expectedSetupKey = process.env.ADMIN_SETUP_KEY?.trim();
+    if (expectedSetupKey) {
+        const providedKey = typeof setupKey === "string" ? setupKey.trim() : "";
+        if (!providedKey || !safeCompareKey(providedKey, expectedSetupKey)) {
+            throw new BadRequestError("Mã khóa khởi tạo (ADMIN_SETUP_KEY) không chính xác");
+        }
+    }
+
+    const cleanEmail = typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
+    if (cleanEmail) {
+        const dupEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
+        if (dupEmail) {
+            throw new BadRequestError("Email này đã được sử dụng");
+        }
+    }
 
     const userId = await UserService.getOrGenerateUserId(customUserId);
     const hashedPassword = await Password.toHash(password);
 
-    const newUser = await prisma.user.create({
-        data: {
-            userId,
-            username,
-            password: hashedPassword,
-            role: "ADMIN"
-        },
-        select: {
-            id: true,
-            userId: true,
-            username: true,
-            role: true,
-            createdAt: true
+    const newUser = await prisma.$transaction(async (tx) => {
+        const countInTx = await tx.user.count({
+            where: { role: { in: ADMIN_ROLES } }
+        });
+        if (countInTx > 0) {
+            throw new BadRequestError(
+                "Hệ thống đã được khởi tạo Quản trị viên tối cao. Chức năng đăng ký công khai đã bị khóa."
+            );
         }
+
+        return tx.user.create({
+            data: {
+                userId,
+                username: username.trim(),
+                email: cleanEmail,
+                password: hashedPassword,
+                role: Role.SUPER_ADMIN
+            },
+            select: {
+                id: true,
+                userId: true,
+                username: true,
+                email: true,
+                role: true,
+                createdAt: true
+            }
+        });
     });
 
     const userJwt = jwt.sign(
@@ -62,108 +136,4 @@ router.post("/api/users/signup", [
     res.status(201).send(newUser);
 });
 
-router.post("/api/users/createTeacher", [
-    requireAdmin,
-    body('username')
-        .trim()
-        .notEmpty()
-        .withMessage('Username không được để trống')
-        .isLength({ min: 3, max: 30 })
-        .withMessage('Username phải có từ 3 đến 30 ký tự'),
-    body('password')
-        .trim()
-        .notEmpty()
-        .withMessage('Mật khẩu không được để trống')
-        .isLength({ min: 6 })
-        .withMessage('Mật khẩu phải có ít nhất 6 ký tự'),
-    body('teacherId')
-        .trim()
-        .notEmpty()
-        .withMessage('Mã giáo viên (teacherId) không được để trống'),
-    body('teacherName')
-        .trim()
-        .notEmpty()
-        .withMessage('Tên giáo viên không được để trống'),
-    body('email')
-        .isEmail()
-        .withMessage('Email giáo viên không hợp lệ'),
-    body('phoneNumber')
-        .trim()
-        .notEmpty()
-        .withMessage('Số điện thoại không được để trống'),
-    body('dateOfBirth')
-        .trim()
-        .notEmpty()
-        .withMessage('Ngày sinh không được để trống'),
-    body('gender')
-        .trim()
-        .notEmpty()
-        .withMessage('Giới tính không được để trống'),
-    body('address')
-        .trim()
-        .notEmpty()
-        .withMessage('Địa chỉ không được để trống')
-], validateRequest, async (req: Request, res: Response) => {
-    const {
-        username,
-        password,
-        userId: customUserId,
-        teacherId,
-        teacherName,
-        dateOfBirth,
-        phoneNumber,
-        email,
-        gender,
-        address
-    } = req.body;
-
-    const existingTeacher = await prisma.teacher.findUnique({
-        where: { teacherId }
-    });
-    if (existingTeacher) {
-        throw new BadRequestError("Mã giáo viên (teacherId) đã tồn tại");
-    }
-
-    const existingEmail = await prisma.teacher.findFirst({
-        where: { email }
-    });
-    if (existingEmail) {
-        throw new BadRequestError("Email giáo viên đã tồn tại");
-    }
-
-    const userId = await UserService.getOrGenerateUserId(customUserId);
-    const hashedPassword = await Password.toHash(password);
-
-    const newTeacherUser = await prisma.user.create({
-        data: {
-            userId,
-            username,
-            password: hashedPassword,
-            role: "TEACHER",
-            teacher: {
-                create: {
-                    teacherId,
-                    teacherName,
-                    dateOfBirth,
-                    phoneNumber,
-                    email,
-                    gender,
-                    address
-                }
-            }
-        },
-        select: {
-            id: true,
-            userId: true,
-            username: true,
-            role: true,
-            createdAt: true,
-            teacher: true
-        }
-    });
-
-    res.status(201).send(newTeacherUser);
-});
-
 export { router as signupRouter };
-

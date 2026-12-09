@@ -3,7 +3,11 @@ kind: Config
 deploy:
   kubectl:
     manifests:
-      - ./infra/k8s/*
+      - ./infra/k8s/service-accounts.yaml
+      - ./infra/k8s/network-policies.yaml
+      - ./infra/k8s/server-depl.yaml
+      - ./infra/k8s/client-depl.yaml
+      - ./infra/k8s/ingress-srv.yaml
 build:
   local:
     push: false
@@ -12,15 +16,9 @@ build:
       context: server
       docker:
         dockerfile: Dockerfile
-      sync:
-        manual:
-          - src: "src/**/*.ts"
-            dest: .
+        target: production
     - image: xenlulozo/glassic-client-v2
       context: client
       docker:
         dockerfile: Dockerfile
-      sync:
-        manual:
-          - src: "**/*.js"
-            dest: .
+        target: production

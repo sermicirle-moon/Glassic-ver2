@@ -2,8 +2,12 @@ apiVersion: apps/v1
 kind: Deployment
 metadata:
   name: server-depl
+  labels:
+    app: server
+    app.kubernetes.io/part-of: glassic
 spec:
   replicas: 1
+  revisionHistoryLimit: 3
   selector:
     matchLabels:
       app: server
@@ -11,21 +15,104 @@ spec:
     metadata:
       labels:
         app: server
+        app.kubernetes.io/part-of: glassic
     spec:
+      serviceAccountName: glassic-server-sa
+      automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+        runAsGroup: 1000
+        fsGroup: 1000
+        seccompProfile:
+          type: RuntimeDefault
       initContainers:
         - name: run-migration
           image: xenlulozo/glassic-server
-          command: ["npx", "prisma", "migrate", "deploy"]
+          imagePullPolicy: IfNotPresent
+          command: ["./node_modules/.bin/prisma", "migrate", "deploy"]
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+              ephemeral-storage: "256Mi"
           env:
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
                   name: db-secret
                   key: DATABASE_URL
+            - name: HOME
+              value: "/tmp"
+            - name: CHECKPOINT_DISABLE
+              value: "1"
+            - name: PRISMA_HIDE_UPDATE_MESSAGE
+              value: "1"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
       containers:
         - name: server
           image: xenlulozo/glassic-server
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 3000
+              protocol: TCP
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop:
+                - ALL
+          resources:
+            requests:
+              cpu: "100m"
+              memory: "128Mi"
+              ephemeral-storage: "64Mi"
+            limits:
+              cpu: "500m"
+              memory: "512Mi"
+              ephemeral-storage: "256Mi"
+          startupProbe:
+            httpGet:
+              path: /api/users/healthz
+              port: 3000
+            periodSeconds: 3
+            failureThreshold: 20
+          livenessProbe:
+            httpGet:
+              path: /api/users/healthz
+              port: 3000
+            initialDelaySeconds: 10
+            periodSeconds: 15
+            timeoutSeconds: 3
+            failureThreshold: 3
+          readinessProbe:
+            httpGet:
+              path: /api/users/readyz
+              port: 3000
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            timeoutSeconds: 3
+            failureThreshold: 3
           env:
+            - name: NODE_ENV
+              value: "production"
+            - name: COOKIE_SECURE
+              value: "true"
+            - name: HOME
+              value: "/tmp"
             - name: DATABASE_URL
               valueFrom:
                 secretKeyRef:
@@ -36,12 +123,23 @@ spec:
                 secretKeyRef:
                   name: jwt-secret
                   key: JWT_KEY
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+      volumes:
+        - name: tmp
+          emptyDir:
+            sizeLimit: 64Mi
 ---
 apiVersion: v1
 kind: Service
 metadata:
   name: server-srv
+  labels:
+    app: server
+    app.kubernetes.io/part-of: glassic
 spec:
+  type: ClusterIP
   selector:
     app: server
   ports:

@@ -12,19 +12,51 @@ import { teacherManagementRouter } from "./routes/teacher-management/index.js";
 import { studentManagementRouter } from "./routes/student-management/index.js";
 import { classManagementRouter } from "./routes/class-management/index.js";
 import { scheduleManagementRouter } from "./routes/schedule-management/index.js";
+import { adminManagementRouter } from "./routes/admin-management/index.js";
 
 const app = express();
 
-// Tin tưởng proxy (Nginx Ingress Controller)
+// Ẩn thông tin framework Express (giảm lộ bề mặt tấn công)
+app.disable('x-powered-by');
+
+// Tin tưởng proxy (Nginx Ingress Controller) để nhận diện HTTPS (X-Forwarded-Proto)
 app.set('trust proxy', true);
 
-app.use(express.json());
+// Bộ HTTP Security Headers chuẩn cho API
+app.use((req, res, next) => {
+    res.setHeader('X-Content-Type-Options', 'nosniff');
+    res.setHeader('X-Frame-Options', 'DENY');
+    res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
+    res.setHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=()');
+    res.setHeader('Cache-Control', 'no-store');
+    next();
+});
 
-// Cấu hình cookie-session để lưu trữ JWT
+// Giới hạn kích thước JSON body để chống DoS payload lớn
+app.use(express.json({ limit: '1mb' }));
+
+// Health check endpoints (cho Docker HEALTHCHECK & Kubernetes Liveness/Readiness Probes)
+app.get('/api/users/healthz', (_req, res) => {
+    res.status(200).send({ status: 'ok' });
+});
+
+app.get('/api/users/readyz', async (_req, res) => {
+    try {
+        await prisma.$queryRaw`SELECT 1`;
+        res.status(200).send({ status: 'ready' });
+    } catch (_err) {
+        res.status(503).send({ status: 'not_ready' });
+    }
+});
+
+// Cấu hình cookie-session an toàn để lưu trữ JWT
+const isCookieSecure = process.env.COOKIE_SECURE === 'true';
 app.use(
     cookieSession({
         signed: false,
-        secure: false // Hoạt động tốt cả HTTP/HTTPS và Postman
+        httpOnly: true,
+        sameSite: 'lax',
+        secure: isCookieSecure
     })
 );
 
@@ -38,12 +70,13 @@ app.use(signoutRouter);
 app.use(currentUserRouter);
 
 // Đăng ký các routes quản lý
+app.use(adminManagementRouter);
 app.use(teacherManagementRouter);
 app.use(studentManagementRouter);
 app.use(classManagementRouter);
 app.use(scheduleManagementRouter);
 
-app.all('*', async (req, res) => {
+app.all('*', async (_req, _res) => {
     throw new NotFoundError();
 });
 
@@ -60,14 +93,28 @@ const start = async () => {
     try {
         await prisma.$connect();
         console.log("Đã kết nối thành công tới Database!");
-        
-        app.listen(3000, () => {
-            console.log("Server đang lắng nghe trên port 3000!");
+
+        const PORT = Number(process.env.PORT) || 3000;
+        const server = app.listen(PORT, () => {
+            console.log(`Server đang lắng nghe trên port ${PORT}!`);
         });
+
+        // Graceful shutdown khi Kubernetes xoay vòng Pod
+        const shutdown = async (signal: string) => {
+            console.log(`Nhận tín hiệu ${signal}, đang đóng server an toàn...`);
+            server.close(async () => {
+                await prisma.$disconnect();
+                process.exit(0);
+            });
+            setTimeout(() => process.exit(1), 10000).unref();
+        };
+
+        process.on('SIGTERM', () => shutdown('SIGTERM'));
+        process.on('SIGINT', () => shutdown('SIGINT'));
     } catch (err) {
         console.error("Lỗi kết nối Database:", err);
-        process.exit(1); 
+        process.exit(1);
     }
-}
+};
 
 start();

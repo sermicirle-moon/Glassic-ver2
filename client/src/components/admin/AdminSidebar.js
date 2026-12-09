@@ -1,11 +1,13 @@
 import React from 'react';
+import { isSuperAdmin } from '../../utils/roles';
 
-const AdminSidebar = ({ activeTab, setActiveTab }) => {
+const AdminSidebar = ({ activeTab, setActiveTab, currentUser }) => {
   const menuItems = [
     { id: 'classes', label: 'Lớp học' },
     { id: 'schedules', label: 'Lịch học' },
     { id: 'teachers', label: 'Giáo viên' },
     { id: 'students', label: 'Học sinh' },
+    ...(isSuperAdmin(currentUser?.role) ? [{ id: 'admins', label: 'Quản trị viên' }] : []),
     { id: 'overview', label: 'Tổng quan' }
   ];
 
@@ -46,7 +48,10 @@ const AdminSidebar = ({ activeTab, setActiveTab }) => {
 
       <div className="p-3 border-top mt-auto">
         <div className="text-secondary small" style={{ fontSize: '12px' }}>
-          Trạng thái: <span className="text-success fw-semibold">Đang hoạt động</span>
+          Cấp quyền:{' '}
+          <span className="text-dark fw-semibold font-monospace">
+            {currentUser?.role || 'ADMIN'}
+          </span>
         </div>
       </div>
     </div>

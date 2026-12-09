@@ -1,43 +1,27 @@
-
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
 import axios from 'axios';
-import useRequest from '../../hooks/use-request';
 
 const TeacherManagementView = () => {
+  const router = useRouter();
   const [teachers, setTeachers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
-  const [showAddForm, setShowAddForm] = useState(false);
-  const [editingTeacherId, setEditingTeacherId] = useState(null);
-
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-    teacherId: '',
-    teacherName: '',
-    email: '',
-    phoneNumber: '',
-    dateOfBirth: '',
-    gender: 'Nam',
-    address: ''
-  });
-
-  const resetForm = () => {
-    setFormData({
-      username: '', password: '', teacherId: '', teacherName: '', 
-      email: '', phoneNumber: '', dateOfBirth: '', gender: 'Nam', address: ''
-    });
-    setEditingTeacherId(null);
-    setShowAddForm(false);
-  };
+  const [assignmentFilter, setAssignmentFilter] = useState('ALL'); // ALL | ASSIGNED | UNASSIGNED
+  const [deletingId, setDeletingId] = useState(null);
+  const [notice, setNotice] = useState(null); // { type: 'success' | 'danger', text: string }
 
   const fetchTeachers = async () => {
     try {
       setLoading(true);
       const { data } = await axios.get('/api/users/teachers');
-      setTeachers(data);
+      setTeachers(data || []);
     } catch (err) {
-      console.error('Lỗi tải danh sách giáo viên:', err);
+      setNotice({
+        type: 'danger',
+        text: err.response?.data?.errors?.[0]?.message || 'Không thể tải danh sách giáo viên.'
+      });
     } finally {
       setLoading(false);
     }
@@ -47,333 +31,278 @@ const TeacherManagementView = () => {
     fetchTeachers();
   }, []);
 
-  const { doRequest, errors, loading: submitting } = useRequest({
-    url: '/api/users/createTeacher',
-    method: 'post',
-    body: formData,
-    onSuccess: () => {
-      resetForm();
-      fetchTeachers();
+  useEffect(() => {
+    if (router.query.deleted) {
+      setNotice({
+        type: 'success',
+        text: `Đã xóa hồ sơ và tài khoản giáo viên [${router.query.deleted}] thành công.`
+      });
+      router.replace('/?tab=teachers', undefined, { shallow: true });
     }
-  });
+  }, [router.query.deleted]);
 
-  const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
-  };
+  const handleDeleteClick = async (teacher) => {
+    const confirmed = window.confirm(
+      `Xác nhận xóa tài khoản và hồ sơ của giáo viên ${teacher.teacherName} [${teacher.teacherId}]? Hành động này không thể hoàn tác.`
+    );
+    if (!confirmed) return;
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    
-    if (editingTeacherId) {
-      try {
-        const updatePayload = {
-          teacherName: formData.teacherName,
-          email: formData.email,
-          phoneNumber: formData.phoneNumber,
-          gender: formData.gender,
-          dateOfBirth: formData.dateOfBirth,
-          address: formData.address
-        };
-        await axios.put(`/api/users/teachers/${editingTeacherId}`, updatePayload);
-        alert('Cập nhật thông tin thành công!');
-        resetForm();
-        fetchTeachers();
-      } catch (err) {
-        alert('Lỗi cập nhật: ' + (err.response?.data?.errors?.[0]?.message || 'Lỗi hệ thống'));
-      }
-    } else {
-      await doRequest();
-    }
-  };
-
-  const handleEditClick = (teacher) => {
-    setFormData({
-      username: teacher.username || (teacher.user && teacher.user.username) || '',
-      password: '',
-      teacherId: teacher.teacherId,
-      teacherName: teacher.teacherName || teacher.name || '',
-      email: teacher.email || '',
-      phoneNumber: teacher.phoneNumber || teacher.phone || '',
-      dateOfBirth: teacher.dateOfBirth || teacher.dob || '',
-      gender: teacher.gender || 'Nam',
-      address: teacher.address || ''
-    });
-    setEditingTeacherId(teacher.teacherId);
-    setShowAddForm(true);
-  };
-
-  const handleDeleteClick = async (teacherId) => {
-    if (!window.confirm(`Xác nhận xóa tài khoản và hồ sơ của giáo viên mã [${teacherId}]? Hành động này không thể hoàn tác.`)) {
-      return;
-    }
+    setNotice(null);
+    setDeletingId(teacher.teacherId);
     try {
-      await axios.delete(`/api/users/teachers/${teacherId}`);
-      alert('Đã xóa giáo viên thành công!');
-      fetchTeachers();
+      const { data } = await axios.delete(`/api/users/teachers/${encodeURIComponent(teacher.teacherId)}`);
+      setNotice({
+        type: 'success',
+        text: data?.message || `Đã xóa giáo viên [${teacher.teacherId}] thành công.`
+      });
+      await fetchTeachers();
     } catch (err) {
-      alert('Lỗi khi xóa: ' + (err.response?.data?.errors?.[0]?.message || 'Lỗi hệ thống'));
+      setNotice({
+        type: 'danger',
+        text:
+          err.response?.data?.errors?.[0]?.message ||
+          err.response?.data?.message ||
+          'Không thể xóa giáo viên này.'
+      });
+    } finally {
+      setDeletingId(null);
     }
   };
 
   const filteredTeachers = teachers.filter((t) => {
-    const term = searchTerm.toLowerCase();
-    return (
-      (t.teacherName || t.name)?.toLowerCase().includes(term) ||
+    const term = searchTerm.trim().toLowerCase();
+    const matchesSearch =
+      !term ||
+      t.teacherName?.toLowerCase().includes(term) ||
       t.teacherId?.toLowerCase().includes(term) ||
       t.email?.toLowerCase().includes(term) ||
-      (t.phoneNumber || t.phone)?.includes(term)
-    );
+      t.phoneNumber?.toLowerCase().includes(term) ||
+      t.username?.toLowerCase().includes(term);
+
+    if (!matchesSearch) return false;
+
+    const activeCount = t.activeClassCount || 0;
+    if (assignmentFilter === 'ASSIGNED') return activeCount > 0;
+    if (assignmentFilter === 'UNASSIGNED') return activeCount === 0;
+    return true;
   });
-return (
+
+  const assignedTotal = teachers.filter((t) => (t.activeClassCount || 0) > 0).length;
+  const unassignedTotal = teachers.length - assignedTotal;
+
+  return (
     <div className="d-flex flex-column gap-3">
       {/* Header */}
-      <div className="d-flex justify-content-between align-items-center pb-2 border-bottom">
+      <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2 pb-2 border-bottom">
         <div>
           <h5 className="fw-bold text-dark mb-0">Quản Lý Giáo Viên</h5>
-          <small className="text-secondary">Danh sách nhân sự giảng dạy và tài khoản công vụ</small>
+          <small className="text-secondary">
+            Danh sách nhân sự giảng dạy, lớp phụ trách và tài khoản hệ thống
+          </small>
         </div>
         <div className="d-flex gap-2">
           <button
+            type="button"
             onClick={fetchTeachers}
             className="btn btn-outline-secondary btn-sm rounded-1 px-3"
           >
             Làm mới
           </button>
-          <button
-            onClick={() => {
-              if (showAddForm) resetForm(); 
-              else setShowAddForm(true); 
-            }}
-            className="btn btn-dark btn-sm rounded-1 px-3"
+          <Link
+            href="/admin/teachers/new"
+            className="btn btn-dark btn-sm rounded-1 px-3 fw-semibold"
           >
-            {showAddForm ? 'Đóng form' : '+ Thêm giáo viên'}
-          </button>
+            + Thêm giáo viên
+          </Link>
         </div>
       </div>
 
-      {/* Form thêm mới / cập nhật giáo viên */}
-      {showAddForm && (
-        <div className="card border rounded-1 p-3 bg-white shadow-sm">
-          <div className="fw-bold small text-dark mb-3">
-            {editingTeacherId ? `Sửa Hồ Sơ Giáo Viên: ${editingTeacherId}` : 'Thêm Hồ Sơ Giáo Viên Mới'}
-          </div>
-          <form onSubmit={handleSubmit}>
-            <div className="row g-2">
-              <div className="col-md-3">
-                <label className="form-label small text-secondary mb-1">Mã Giáo viên *</label>
-                <input
-                  required
-                  name="teacherId"
-                  value={formData.teacherId}
-                  onChange={handleInputChange}
-                  disabled={!!editingTeacherId} // KHÓA KHI ĐANG SỬA
-                  placeholder="VD: GV001"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              <div className="col-md-5">
-                <label className="form-label small text-secondary mb-1">Họ và Tên *</label>
-                <input
-                  required
-                  name="teacherName"
-                  value={formData.teacherName}
-                  onChange={handleInputChange}
-                  placeholder="VD: Trần Thị Mai"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              
-              {/* Luôn hiển thị Username và Password */}
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Tên đăng nhập *</label>
-                <input
-                  required
-                  name="username"
-                  value={formData.username}
-                  onChange={handleInputChange}
-                  disabled={!!editingTeacherId} // KHÓA KHI ĐANG SỬA
-                  placeholder="VD: gv_tranthimai"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              {/* 👇 Ô Password CHỈ HIỂN THỊ KHI THÊM MỚI (Ẩn hoàn toàn khi Sửa) */}
-              {!editingTeacherId && (
-                <div className="col-md-4">
-                  <label className="form-label small text-secondary mb-1">Mật khẩu ban đầu *</label>
-                  <input
-                    required
-                    type="password"
-                    name="password"
-                    value={formData.password}
-                    onChange={handleInputChange}
-                    placeholder="Tối thiểu 6 ký tự"
-                    className="form-control form-control-sm rounded-1"
-                  />
-                </div>
-              )}
-              
-
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Email công vụ *</label>
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  placeholder="mai.tt@glassic.edu.vn"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Số điện thoại *</label>
-                <input
-                  required
-                  name="phoneNumber"
-                  value={formData.phoneNumber}
-                  onChange={handleInputChange}
-                  placeholder="0912345678"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Ngày sinh *</label>
-                <input
-                  required
-                  type="date"
-                  name="dateOfBirth"
-                  value={formData.dateOfBirth}
-                  onChange={handleInputChange}
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Giới tính *</label>
-                <select
-                  name="gender"
-                  value={formData.gender}
-                  onChange={handleInputChange}
-                  className="form-select form-select-sm rounded-1"
-                >
-                  <option value="Nam">Nam</option>
-                  <option value="Nữ">Nữ</option>
-                  <option value="Khác">Khác</option>
-                </select>
-              </div>
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Địa chỉ *</label>
-                <input
-                  required
-                  name="address"
-                  value={formData.address}
-                  onChange={handleInputChange}
-                  placeholder="Địa chỉ cư trú..."
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-            </div>
-
-            {/* Hiển thị lỗi */}
-            {errors}
-
-            <div className="d-flex justify-content-end gap-2 mt-3">
-              <button
-                type="button"
-                onClick={resetForm}
-                className="btn btn-outline-secondary btn-sm rounded-1 px-3"
-              >
-                Hủy
-              </button>
-              <button
-                type="submit"
-                disabled={submitting}
-                className="btn btn-dark btn-sm rounded-1 px-3"
-              >
-                {submitting ? 'Đang xử lý...' : (editingTeacherId ? 'Cập nhật' : 'Lưu giáo viên')}
-              </button>
-            </div>
-          </form>
+      {/* Inline Notice */}
+      {notice && (
+        <div
+          className={`alert alert-${notice.type} rounded-1 border py-2 px-3 small mb-0 d-flex justify-content-between align-items-center`}
+          role="alert"
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            className="btn-close btn-close-sm"
+            aria-label="Đóng"
+            onClick={() => setNotice(null)}
+          />
         </div>
       )}
 
-      {/* Search */}
-      <div style={{ maxWidth: '360px', width: '100%' }}>
-        <input
-          type="text"
-          className="form-control form-control-sm rounded-1"
-          placeholder="Tìm theo mã GV, họ tên, email..."
-          value={searchTerm}
-          onChange={(e) => setSearchTerm(e.target.value)}
-        />
+      {/* Search & Filter */}
+      <div className="d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+        <div className="d-flex flex-wrap align-items-center gap-2">
+          <input
+            type="text"
+            className="form-control form-control-sm rounded-1"
+            style={{ width: '300px' }}
+            placeholder="Tìm theo mã GV, họ tên, email, SĐT..."
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+          />
+
+          <div className="btn-group btn-group-sm" role="group">
+            <button
+              type="button"
+              onClick={() => setAssignmentFilter('ALL')}
+              className={`btn rounded-start-1 ${
+                assignmentFilter === 'ALL' ? 'btn-dark text-white fw-semibold' : 'btn-outline-secondary'
+              }`}
+            >
+              Tất cả ({teachers.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAssignmentFilter('ASSIGNED')}
+              className={`btn ${
+                assignmentFilter === 'ASSIGNED' ? 'btn-dark text-white fw-semibold' : 'btn-outline-secondary'
+              }`}
+            >
+              Đang phụ trách lớp ({assignedTotal})
+            </button>
+            <button
+              type="button"
+              onClick={() => setAssignmentFilter('UNASSIGNED')}
+              className={`btn rounded-end-1 ${
+                assignmentFilter === 'UNASSIGNED' ? 'btn-dark text-white fw-semibold' : 'btn-outline-secondary'
+              }`}
+            >
+              Chưa phân công ({unassignedTotal})
+            </button>
+          </div>
+        </div>
+
+        <small className="text-secondary">
+          Hiển thị <strong>{filteredTeachers.length}</strong> / {teachers.length} giáo viên
+        </small>
       </div>
 
       {/* Table */}
       <div className="card border rounded-1 overflow-hidden bg-white">
-        <table className="table table-sm table-hover align-middle mb-0" style={{ fontSize: '13.5px' }}>
-          <thead className="table-light">
-            <tr className="text-secondary" style={{ fontSize: '12px' }}>
-              <th className="py-2 ps-3">MÃ GV</th>
-              <th className="py-2">HỌ VÀ TÊN</th>
-              <th className="py-2">EMAIL</th>
-              <th className="py-2">SỐ ĐIỆN THOẠI</th>
-              <th className="py-2">GIỚI TÍNH</th>
-              <th className="py-2">NGÀY SINH</th>
-              <th className="py-2">USERID</th>
-              <th className="py-2 text-center pe-3">THAO TÁC</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
-              <tr>
-                <td colSpan="8" className="text-center py-4 text-muted">
-                  Đang tải danh sách...
-                </td>
+        <div className="table-responsive">
+          <table className="table table-sm table-hover align-middle mb-0" style={{ fontSize: '13.5px' }}>
+            <thead className="table-light">
+              <tr className="text-secondary" style={{ fontSize: '12px' }}>
+                <th className="py-2 ps-3">MÃ GV</th>
+                <th className="py-2">HỌ VÀ TÊN</th>
+                <th className="py-2">LIÊN HỆ</th>
+                <th className="py-2">LỚP PHỤ TRÁCH</th>
+                <th className="py-2">GIỚI TÍNH / NGÀY SINH</th>
+                <th className="py-2">USERID</th>
+                <th className="py-2 text-end pe-3">THAO TÁC</th>
               </tr>
-            ) : filteredTeachers.length === 0 ? (
-              <tr>
-                <td colSpan="8" className="text-center py-4 text-muted">
-                  Chưa có dữ liệu giáo viên.
-                </td>
-              </tr>
-            ) : (
-              filteredTeachers.map((t) => (
-                <tr key={t.teacherId}>
-                  <td className="ps-3 fw-semibold text-dark font-monospace">{t.teacherId}</td>
-                  <td className="fw-semibold text-dark">{t.teacherName || t.name}</td>
-                  <td className="text-secondary">{t.email}</td>
-                  <td>{t.phoneNumber || t.phone}</td>
-                  <td>{t.gender}</td>
-                  <td className="text-secondary">{t.dateOfBirth || t.dob}</td>
-                  <td>
-                    <code className="text-dark bg-light px-1 border rounded-1 small">{t.userId}</code>
-                  </td>
-                  <td className="text-end pe-3">
-                    <div className="d-flex gap-1 justify-content-end">
-                      <button className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2" style={{ fontSize: '12px' }}>
-                        Chi tiết
-                      </button>
-                      <button 
-                        onClick={() => handleEditClick(t)}
-                        className="btn btn-outline-primary btn-sm rounded-1 py-0 px-2" 
-                        style={{ fontSize: '12px' }}
-                      >
-                        Sửa
-                      </button>
-                      <button 
-                        onClick={() => handleDeleteClick(t.teacherId)}
-                        className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2" 
-                        style={{ fontSize: '12px' }}
-                      >
-                        Xóa
-                      </button>
-                    </div>
+            </thead>
+            <tbody>
+              {loading ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-4 text-muted">
+                    Đang tải danh sách...
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
+              ) : filteredTeachers.length === 0 ? (
+                <tr>
+                  <td colSpan="7" className="text-center py-4 text-muted">
+                    Không tìm thấy dữ liệu giáo viên phù hợp.
+                  </td>
+                </tr>
+              ) : (
+                filteredTeachers.map((t) => {
+                  const activeClasses = (t.homeroomClasses || []).filter(
+                    (c) => c.statusCode === 'ACTIVE'
+                  );
+                  const encodedId = encodeURIComponent(t.teacherId);
+
+                  return (
+                    <tr key={t.teacherId}>
+                      <td className="ps-3 fw-semibold text-dark font-monospace">
+                        {t.teacherId}
+                      </td>
+                      <td>
+                        <Link
+                          href={`/admin/teachers/${encodedId}`}
+                          className="fw-semibold text-dark text-decoration-none"
+                        >
+                          {t.teacherName}
+                        </Link>
+                        {t.username && (
+                          <div className="text-secondary font-monospace" style={{ fontSize: '11.5px' }}>
+                            @{t.username}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <div className="text-dark">{t.email}</div>
+                        <div className="text-secondary small" style={{ fontSize: '12px' }}>
+                          {t.phoneNumber}
+                        </div>
+                      </td>
+                      <td>
+                        {activeClasses.length > 0 ? (
+                          <div className="d-flex flex-wrap gap-1">
+                            {activeClasses.map((c) => (
+                              <span
+                                key={c.classId}
+                                className="badge text-bg-light border text-dark rounded-1 fw-normal"
+                                style={{ fontSize: '11.5px' }}
+                                title={`${c.className} (${c.grade}) - ${c.activeStudents}/${c.maxStudents} HS`}
+                              >
+                                {c.className}
+                              </span>
+                            ))}
+                          </div>
+                        ) : (
+                          <span className="text-secondary small">Chưa phân công</span>
+                        )}
+                      </td>
+                      <td>
+                        <div className="text-dark">{t.gender}</div>
+                        <div className="text-secondary small" style={{ fontSize: '12px' }}>
+                          {t.dateOfBirth}
+                        </div>
+                      </td>
+                      <td>
+                        <code className="text-dark bg-light px-1 border rounded-1 small">
+                          {t.userId}
+                        </code>
+                      </td>
+                      <td className="text-end pe-3">
+                        <div className="d-flex gap-1 justify-content-end">
+                          <Link
+                            href={`/admin/teachers/${encodedId}`}
+                            className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2"
+                            style={{ fontSize: '12px' }}
+                          >
+                            Chi tiết
+                          </Link>
+                          <Link
+                            href={`/admin/teachers/${encodedId}/edit`}
+                            className="btn btn-outline-primary btn-sm rounded-1 py-0 px-2"
+                            style={{ fontSize: '12px' }}
+                          >
+                            Sửa
+                          </Link>
+                          <button
+                            type="button"
+                            disabled={deletingId === t.teacherId}
+                            onClick={() => handleDeleteClick(t)}
+                            className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2"
+                            style={{ fontSize: '12px' }}
+                          >
+                            {deletingId === t.teacherId ? 'Đang xóa...' : 'Xóa'}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
       </div>
     </div>
   );

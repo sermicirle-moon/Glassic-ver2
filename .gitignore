@@ -1,2 +1,9 @@
 node_modules
 .env
+.env.*
+server/dist
+client/.next
+*.key
+*.crt
+*.pem
+*-secret.yaml
