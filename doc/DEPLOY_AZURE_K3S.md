@@ -105,5 +105,42 @@ git pull origin main && ./scripts/deploy-k3s.sh
 ## 5. Khởi tạo tài khoản `SUPER_ADMIN` đầu tiên
 1. Mở trình duyệt vào `https://glassic.software`.
 2. Bấm **Khởi Tạo Super Admin** (hoặc vào `https://glassic.software/auth/signup`).
-3. Nhập tên tài khoản, mật khẩu và dán **`ADMIN_SETUP_KEY`** vừa in ở Bước 3.
+3. Nhập tên đăng nhập, email, mật khẩu (hoặc bấm **Đăng ký Super Admin bằng Google**) cùng **`ADMIN_SETUP_KEY`** (nếu có cấu hình ở Bước 3).
 4. Ngay sau khi tạo xong, cổng `/auth/signup` tự động khóa vĩnh viễn (`403 Forbidden`) và toàn bộ hệ thống sẵn sàng sử dụng.
+
+---
+
+## 6. Cấu hình Google OAuth 2.0 & Email OTP (Resend)
+
+### 6.1. Google Cloud Console (Đăng nhập / Khởi tạo bằng Google)
+1. Truy cập `https://console.cloud.google.com` → tạo project mới (VD: `Glassic`).
+2. Vào **Google Auth Platform → Overview / Audience**:
+   - Chọn **External**, điền tên ứng dụng `Glassic` và email hỗ trợ.
+   - Bấm **Publish App** để chuyển sang trạng thái **In production** (vì chỉ dùng scope cơ bản `openid email profile` nên không cần chờ Google xét duyệt).
+3. Vào **Google Auth Platform → Clients → Create Client**:
+   - Application type: **Web application**
+   - Authorized redirect URIs:
+     - `https://glassic.software/api/users/auth/google/callback`
+     - `https://glassic.dev/api/users/auth/google/callback` *(nếu muốn test cả local)*
+4. Lưu lại **Client ID** và **Client Secret**.
+
+### 6.2. Resend + Cloudflare DNS (Gửi mã OTP quên mật khẩu từ `noreply@glassic.software`)
+1. Đăng ký tài khoản miễn phí tại `https://resend.com` (3.000 email/tháng).
+2. Vào **Domains → Add Domain** → nhập `glassic.software` (Region: `ap-northeast-1` / Tokyo gần Việt Nam).
+3. Mở **Cloudflare → DNS → Records** của `glassic.software` và thêm đúng các bản ghi DNS mà Resend cung cấp (DKIM, SPF — **bắt buộc để chế độ `DNS only`**, đám mây xám).
+4. Quay lại Resend bấm **Verify DNS Records** cho tới khi trạng thái chuyển thành **Verified**.
+5. Vào **API Keys → Create API Key** (quyền *Sending access*) và copy mã `re_...`.
+
+### 6.3. Nạp `auth-secret` vào K3s trên Azure VM
+SSH vào Azure VM và chạy 1 lệnh sau (thay các giá trị thật của bạn):
+```bash
+kubectl create secret generic auth-secret \
+  --from-literal=GOOGLE_CLIENT_ID="<GOOGLE_CLIENT_ID>" \
+  --from-literal=GOOGLE_CLIENT_SECRET="<GOOGLE_CLIENT_SECRET>" \
+  --from-literal=RESEND_API_KEY="<RESEND_API_KEY>" \
+  --from-literal=MAIL_FROM="Glassic <noreply@glassic.software>" \
+  --dry-run=client -o yaml | kubectl apply -f -
+
+kubectl rollout restart deployment/server-depl
+```
+*(Lưu ý: dùng `--dry-run=client -o yaml | kubectl apply -f -` giúp cập nhật lại secret an toàn bất kỳ lúc nào mà không bị lỗi `already exists`.)*

@@ -263,9 +263,9 @@ const AdminManagementView = ({ currentUser }) => {
           <table className="table table-sm table-hover align-middle mb-0" style={{ fontSize: '13.5px' }}>
             <thead className="table-light">
               <tr className="text-secondary" style={{ fontSize: '12px' }}>
-                <th className="py-2 ps-3">USERID</th>
-                <th className="py-2">TÊN TÀI KHOẢN</th>
+                <th className="py-2 ps-3">TÊN ĐĂNG NHẬP</th>
                 <th className="py-2">EMAIL</th>
+                <th className="py-2">PHƯƠNG THỨC</th>
                 <th className="py-2">CẤP QUYỀN</th>
                 <th className="py-2">NGÀY TẠO</th>
                 <th className="py-2 text-end pe-3">THAO TÁC</th>
@@ -291,12 +291,7 @@ const AdminManagementView = ({ currentUser }) => {
 
                   return (
                     <tr key={a.userId}>
-                      <td className="ps-3">
-                        <code className="text-dark bg-light px-1 border rounded-1 small">
-                          {a.userId}
-                        </code>
-                      </td>
-                      <td className="fw-semibold text-dark">
+                      <td className="ps-3 fw-semibold text-dark">
                         {a.username}
                         {isSelf && (
                           <span className="badge text-bg-light border text-secondary rounded-1 fw-normal ms-2" style={{ fontSize: '11px' }}>
@@ -305,6 +300,17 @@ const AdminManagementView = ({ currentUser }) => {
                         )}
                       </td>
                       <td className="text-secondary">{a.email || 'Chưa thiết lập'}</td>
+                      <td>
+                        <span className="badge text-bg-light border text-secondary rounded-1 fw-normal">
+                          {a.hasPassword === false
+                            ? 'Chỉ Google'
+                            : a.googleLinked
+                            ? 'Mật khẩu + Google'
+                            : a.email
+                            ? 'Mật khẩu / Google'
+                            : 'Mật khẩu'}
+                        </span>
+                      </td>
                       <td>
                         <span
                           className={`badge rounded-1 fw-normal border ${

@@ -1,12 +1,15 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 import useRequest from '../../hooks/use-request';
+import { suggestUsernameFromEmail } from '../../utils/username-helper';
 
 const StudentManagementView = () => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
+  const [authMode, setAuthMode] = useState('PASSWORD');
+  const [usernameTouched, setUsernameTouched] = useState(false);
 
   const [formData, setFormData] = useState({
     username: '',
@@ -36,12 +39,20 @@ const StudentManagementView = () => {
     fetchStudents();
   }, []);
 
+  const payload = {
+    ...formData,
+    authMode,
+    ...(authMode === 'GOOGLE' ? { password: '' } : {})
+  };
+
   const { doRequest, errors, loading: submitting } = useRequest({
     url: '/api/users/createStudent',
     method: 'post',
-    body: formData,
+    body: payload,
     onSuccess: () => {
       setShowAddForm(false);
+      setAuthMode('PASSWORD');
+      setUsernameTouched(false);
       setFormData({
         username: '',
         password: '',
@@ -58,7 +69,26 @@ const StudentManagementView = () => {
   });
 
   const handleInputChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'username') {
+      setUsernameTouched(value.trim().length > 0);
+      setFormData((prev) => ({ ...prev, username: value }));
+      return;
+    }
+
+    if (name === 'email') {
+      setFormData((prev) => {
+        const next = { ...prev, email: value };
+        if (!usernameTouched) {
+          const suggested = suggestUsernameFromEmail(value);
+          if (suggested) next.username = suggested;
+        }
+        return next;
+      });
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const handleSubmit = async (e) => {
@@ -71,6 +101,7 @@ const StudentManagementView = () => {
     return (
       s.studentName?.toLowerCase().includes(term) ||
       s.studentId?.toLowerCase().includes(term) ||
+      s.username?.toLowerCase().includes(term) ||
       s.email?.toLowerCase().includes(term) ||
       s.phoneNumber?.includes(term)
     );
@@ -82,13 +113,13 @@ const StudentManagementView = () => {
     }
     try {
       await axios.delete(`/api/users/students/${studentId}`);
-      alert('Đã xóa học sinh thành công!'); 
+      alert('Đã xóa học sinh thành công!');
       fetchStudents();
     } catch (err) {
       alert('Lỗi khi xóa: ' + (err.response?.data?.errors?.[0]?.message || 'Lỗi hệ thống'));
       console.error('Lỗi chi tiết:', err);
     }
-  }
+  };
 
   return (
     <div className="d-flex flex-column gap-3">
@@ -96,7 +127,7 @@ const StudentManagementView = () => {
       <div className="d-flex justify-content-between align-items-center pb-2 border-bottom">
         <div>
           <h5 className="fw-bold text-dark mb-0">Quản Lý Học Sinh</h5>
-          <small className="text-secondary">Hồ sơ học sinh, phân lớp và tài khoản định danh</small>
+          <small className="text-secondary">Hồ sơ học sinh, phân lớp và tài khoản đăng nhập</small>
         </div>
         <div className="d-flex gap-2">
           <button
@@ -119,6 +150,29 @@ const StudentManagementView = () => {
         <div className="card border rounded-1 p-3 bg-white">
           <div className="fw-semibold small text-dark mb-2">Thêm Hồ Sơ Học Sinh Mới</div>
           <form onSubmit={handleSubmit}>
+            <div className="mb-3">
+              <div className="btn-group btn-group-sm" role="group">
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('PASSWORD')}
+                  className={`btn rounded-1 ${
+                    authMode === 'PASSWORD' ? 'btn-dark fw-semibold' : 'btn-outline-secondary'
+                  }`}
+                >
+                  Mật khẩu (+ Google qua Email)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setAuthMode('GOOGLE')}
+                  className={`btn rounded-1 ${
+                    authMode === 'GOOGLE' ? 'btn-dark fw-semibold' : 'btn-outline-secondary'
+                  }`}
+                >
+                  Chỉ dùng Google Auth
+                </button>
+              </div>
+            </div>
+
             <div className="row g-2">
               <div className="col-md-3">
                 <label className="form-label small text-secondary mb-1">Mã Học sinh (studentId) *</label>
@@ -143,6 +197,19 @@ const StudentManagementView = () => {
                 />
               </div>
               <div className="col-md-4">
+                <label className="form-label small text-secondary mb-1">Email (Google & OTP) *</label>
+                <input
+                  required
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  placeholder="nam.nh@gmail.com"
+                  className="form-control form-control-sm rounded-1"
+                />
+              </div>
+
+              <div className="col-md-4">
                 <label className="form-label small text-secondary mb-1">Tên đăng nhập (Username) *</label>
                 <input
                   required
@@ -153,31 +220,20 @@ const StudentManagementView = () => {
                   className="form-control form-control-sm rounded-1"
                 />
               </div>
-
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Mật khẩu ban đầu *</label>
-                <input
-                  required
-                  type="password"
-                  name="password"
-                  value={formData.password}
-                  onChange={handleInputChange}
-                  placeholder="Tối thiểu 6 ký tự"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
-              <div className="col-md-4">
-                <label className="form-label small text-secondary mb-1">Email học sinh *</label>
-                <input
-                  required
-                  type="email"
-                  name="email"
-                  value={formData.email}
-                  onChange={handleInputChange}
-                  placeholder="nam.nh@student.glassic.edu.vn"
-                  className="form-control form-control-sm rounded-1"
-                />
-              </div>
+              {authMode === 'PASSWORD' && (
+                <div className="col-md-4">
+                  <label className="form-label small text-secondary mb-1">Mật khẩu ban đầu *</label>
+                  <input
+                    required
+                    type="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleInputChange}
+                    placeholder="Tối thiểu 6 ký tự"
+                    className="form-control form-control-sm rounded-1"
+                  />
+                </div>
+              )}
               <div className="col-md-4">
                 <label className="form-label small text-secondary mb-1">Số điện thoại *</label>
                 <input
@@ -254,7 +310,7 @@ const StudentManagementView = () => {
         <input
           type="text"
           className="form-control form-control-sm rounded-1"
-          placeholder="Tìm theo mã HS, họ tên, email..."
+          placeholder="Tìm theo mã HS, tên đăng nhập, họ tên, email..."
           value={searchTerm}
           onChange={(e) => setSearchTerm(e.target.value)}
         />
@@ -267,11 +323,11 @@ const StudentManagementView = () => {
             <tr className="text-secondary" style={{ fontSize: '12px' }}>
               <th className="py-2 ps-3">MÃ HS</th>
               <th className="py-2">HỌ VÀ TÊN</th>
+              <th className="py-2">TÊN ĐĂNG NHẬP</th>
               <th className="py-2">EMAIL</th>
               <th className="py-2">SỐ ĐIỆN THOẠI</th>
               <th className="py-2">GIỚI TÍNH</th>
               <th className="py-2">NGÀY SINH</th>
-              <th className="py-2">USERID</th>
               <th className="py-2 text-end pe-3">THAO TÁC</th>
             </tr>
           </thead>
@@ -293,21 +349,23 @@ const StudentManagementView = () => {
                 <tr key={s.studentId}>
                   <td className="ps-3 fw-semibold text-dark font-monospace">{s.studentId}</td>
                   <td className="fw-semibold text-dark">{s.studentName}</td>
+                  <td>
+                    <code className="text-dark bg-light px-1 border rounded-1 small">
+                      {s.username || s.userId}
+                    </code>
+                  </td>
                   <td className="text-secondary">{s.email}</td>
                   <td>{s.phoneNumber}</td>
                   <td>{s.gender}</td>
                   <td className="text-secondary">{s.dateOfBirth}</td>
-                  <td>
-                    <code className="text-dark bg-light px-1 border rounded-1 small">{s.userId}</code>
-                  </td>
                   <td className="text-end pe-3">
                     <div className="d-flex gap-1 justify-content-end">
                       <button className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2" style={{ fontSize: '12px' }}>
                         Chi tiết
                       </button>
-                      <button 
+                      <button
                         onClick={() => handleDeleteClick(s.studentId)}
-                        className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2" 
+                        className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2"
                         style={{ fontSize: '12px' }}
                       >
                         Xóa
