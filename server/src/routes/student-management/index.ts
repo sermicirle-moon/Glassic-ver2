@@ -14,18 +14,25 @@ router.use(getStudentsRouter);
 router.use(createStudentRouter);
 
 router.delete("/api/users/students/:studentId", requireAdmin, async (req: Request, res: Response) => {
-    const { studentId } = req.params;   
+    const { studentId } = req.params;
     const existingStudent = await prisma.student.findUnique({
         where: { studentId: String(studentId) }
     });
-    if(!existingStudent){
+    if (!existingStudent) {
         throw new NotFoundError();
     }
 
-    await prisma.student.delete({
-        where: { studentId: String(studentId) }
-    });
+    // Xóa đồng thời Student và User liên kết trong 1 transaction để giải phóng email & username
+    await prisma.$transaction([
+        prisma.student.delete({
+            where: { studentId: String(studentId) }
+        }),
+        prisma.user.delete({
+            where: { userId: existingStudent.userId }
+        })
+    ]);
+
     res.status(204).send({});
-});    
+});
 
 export { router as studentManagementRouter };

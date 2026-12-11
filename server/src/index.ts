@@ -8,6 +8,8 @@ import { signupRouter } from "./routes/auth/signup.js";
 import { signinRouter } from "./routes/auth/signin.js";
 import { signoutRouter } from "./routes/auth/signout.js";
 import { currentUserRouter } from "./routes/auth/current-user.js";
+import { googleAuthRouter } from "./routes/auth/google-auth.js";
+import { forgotPasswordRouter } from "./routes/auth/forgot-password.js";
 import { teacherManagementRouter } from "./routes/teacher-management/index.js";
 import { studentManagementRouter } from "./routes/student-management/index.js";
 import { classManagementRouter } from "./routes/class-management/index.js";
@@ -68,6 +70,8 @@ app.use(signupRouter);
 app.use(signinRouter);
 app.use(signoutRouter);
 app.use(currentUserRouter);
+app.use(googleAuthRouter);
+app.use(forgotPasswordRouter);
 
 // Đăng ký các routes quản lý
 app.use(adminManagementRouter);

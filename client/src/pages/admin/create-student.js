@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import Router from 'next/router';
 import Link from 'next/link';
 import useRequest from '../../hooks/use-request';
 import { isAdminRole } from '../../utils/roles';
+import { suggestUsernameFromEmail } from '../../utils/username-helper';
 
 export default ({ currentUser }) => {
+  const [authMode, setAuthMode] = useState('PASSWORD');
+  const [usernameTouched, setUsernameTouched] = useState(false);
   const [formData, setFormData] = useState({
     username: '',
     password: '',
@@ -19,17 +21,42 @@ export default ({ currentUser }) => {
 
   const [createdStudent, setCreatedStudent] = useState(null);
 
+  const payload = {
+    ...formData,
+    authMode,
+    ...(authMode === 'GOOGLE' ? { password: '' } : {})
+  };
+
   const { doRequest, errors, loading } = useRequest({
     url: '/api/users/createStudent',
     method: 'post',
-    body: formData,
+    body: payload,
     onSuccess: (data) => {
       setCreatedStudent(data);
     }
   });
 
   const handleChange = (e) => {
-    setFormData({ ...formData, [e.target.name]: e.target.value });
+    const { name, value } = e.target;
+    if (name === 'username') {
+      setUsernameTouched(value.trim().length > 0);
+      setFormData((prev) => ({ ...prev, username: value }));
+      return;
+    }
+
+    if (name === 'email') {
+      setFormData((prev) => {
+        const next = { ...prev, email: value };
+        if (!usernameTouched) {
+          const suggested = suggestUsernameFromEmail(value);
+          if (suggested) next.username = suggested;
+        }
+        return next;
+      });
+      return;
+    }
+
+    setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
   const onSubmit = async (e) => {
@@ -61,7 +88,7 @@ export default ({ currentUser }) => {
                 <div>
                   <h5 className="fw-bold text-dark mb-0">Tạo Hồ Sơ Học Sinh</h5>
                   <small className="text-secondary">
-                    Cấp mã học sinh và tài khoản định danh mới vào hệ thống
+                    Cấp mã học sinh và tài khoản đăng nhập mới vào hệ thống
                   </small>
                 </div>
                 <Link href="/?tab=students" className="btn btn-outline-secondary btn-sm rounded-1">
@@ -76,17 +103,29 @@ export default ({ currentUser }) => {
                     <strong>Họ tên:</strong> {createdStudent.student?.studentName}
                   </div>
                   <div className="small mb-1">
-                    <strong>Mã Học sinh:</strong> <code className="text-dark bg-white px-1 border rounded-1">{createdStudent.student?.studentId}</code>
+                    <strong>Mã Học sinh:</strong>{' '}
+                    <code className="text-dark bg-white px-1 border rounded-1">
+                      {createdStudent.student?.studentId}
+                    </code>
                   </div>
                   <div className="small mb-1">
-                    <strong>Mã UserID:</strong> <code className="text-dark bg-white px-1 border rounded-1">{createdStudent.userId}</code>
+                    <strong>Tên đăng nhập:</strong>{' '}
+                    <code className="text-dark bg-white px-1 border rounded-1">
+                      {createdStudent.username}
+                    </code>
+                  </div>
+                  <div className="small mb-1">
+                    <strong>Email:</strong> {createdStudent.email || createdStudent.student?.email}
                   </div>
                   <div className="small text-secondary mb-3 mt-2">
-                    Học sinh có thể sử dụng Mã Học sinh ({createdStudent.student?.studentId}) hoặc UserID và mật khẩu vừa cấp để đăng nhập.
+                    {createdStudent.authMode === 'GOOGLE'
+                      ? `Học sinh bấm "Đăng nhập bằng Google" với email ${createdStudent.email} để truy cập ngay.`
+                      : `Học sinh có thể đăng nhập bằng tên tài khoản "${createdStudent.username}", email hoặc nút Đăng nhập bằng Google.`}
                   </div>
                   <button
                     onClick={() => {
                       setCreatedStudent(null);
+                      setUsernameTouched(false);
                       setFormData({
                         username: '',
                         password: '',
@@ -107,6 +146,32 @@ export default ({ currentUser }) => {
               )}
 
               <form onSubmit={onSubmit}>
+                <div className="mb-3">
+                  <label className="form-label small fw-semibold text-secondary mb-2 d-block">
+                    Phương thức đăng nhập của học sinh
+                  </label>
+                  <div className="btn-group btn-group-sm w-100" role="group">
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('PASSWORD')}
+                      className={`btn rounded-1 ${
+                        authMode === 'PASSWORD' ? 'btn-dark fw-semibold' : 'btn-outline-secondary'
+                      }`}
+                    >
+                      Mật khẩu (dùng kèm Google qua Email)
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => setAuthMode('GOOGLE')}
+                      className={`btn rounded-1 ${
+                        authMode === 'GOOGLE' ? 'btn-dark fw-semibold' : 'btn-outline-secondary'
+                      }`}
+                    >
+                      Chỉ dùng Google Auth (không cần mật khẩu)
+                    </button>
+                  </div>
+                </div>
+
                 <div className="row g-3">
                   <div className="col-md-6">
                     <label className="form-label small fw-semibold text-secondary mb-1">
@@ -138,6 +203,21 @@ export default ({ currentUser }) => {
 
                   <div className="col-md-6">
                     <label className="form-label small fw-semibold text-secondary mb-1">
+                      Email (Google & Quên mật khẩu) *
+                    </label>
+                    <input
+                      name="email"
+                      type="email"
+                      value={formData.email}
+                      onChange={handleChange}
+                      className="form-control form-control-sm rounded-1"
+                      placeholder="an.nv@gmail.com"
+                      required
+                    />
+                  </div>
+
+                  <div className="col-md-6">
+                    <label className="form-label small fw-semibold text-secondary mb-1">
                       Tên đăng nhập (Username) *
                     </label>
                     <input
@@ -150,35 +230,22 @@ export default ({ currentUser }) => {
                     />
                   </div>
 
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Mật khẩu khởi tạo *
-                    </label>
-                    <input
-                      name="password"
-                      type="password"
-                      value={formData.password}
-                      onChange={handleChange}
-                      className="form-control form-control-sm rounded-1"
-                      placeholder="Tối thiểu 6 ký tự"
-                      required
-                    />
-                  </div>
-
-                  <div className="col-md-6">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Email liên hệ *
-                    </label>
-                    <input
-                      name="email"
-                      type="email"
-                      value={formData.email}
-                      onChange={handleChange}
-                      className="form-control form-control-sm rounded-1"
-                      placeholder="an.nv@student.glassic.edu.vn"
-                      required
-                    />
-                  </div>
+                  {authMode === 'PASSWORD' && (
+                    <div className="col-md-6">
+                      <label className="form-label small fw-semibold text-secondary mb-1">
+                        Mật khẩu khởi tạo *
+                      </label>
+                      <input
+                        name="password"
+                        type="password"
+                        value={formData.password}
+                        onChange={handleChange}
+                        className="form-control form-control-sm rounded-1"
+                        placeholder="Tối thiểu 6 ký tự"
+                        required
+                      />
+                    </div>
+                  )}
 
                   <div className="col-md-6">
                     <label className="form-label small fw-semibold text-secondary mb-1">

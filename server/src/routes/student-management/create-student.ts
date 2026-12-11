@@ -4,7 +4,7 @@ import { body } from "express-validator";
 import { validateRequest, BadRequestError } from "@xen-tickets/common";
 import { prisma } from "../../service/prisma.js";
 import { Password } from "../../service/password.js";
-import { UserService } from "../../service/user-service.js";
+import { UserService, USERNAME_REGEX, USERNAME_ERROR_MSG } from "../../service/user-service.js";
 import { requireAdmin } from "../../middlewares/require-admin.js";
 
 const router = express.Router();
@@ -15,13 +15,16 @@ router.post("/api/users/createStudent", [
     body('username')
         .trim()
         .notEmpty()
-        .withMessage('Username không được để trống')
-        .isLength({ min: 3, max: 30 })
-        .withMessage('Username phải có từ 3 đến 30 ký tự'),
+        .withMessage('Tên đăng nhập không được để trống')
+        .matches(USERNAME_REGEX)
+        .withMessage(USERNAME_ERROR_MSG),
+    body('authMode')
+        .optional()
+        .isIn(['PASSWORD', 'GOOGLE'])
+        .withMessage('Chế độ xác thực phải là PASSWORD hoặc GOOGLE'),
     body('password')
+        .optional({ values: 'falsy' })
         .trim()
-        .notEmpty()
-        .withMessage('Mật khẩu không được để trống')
         .isLength({ min: 6 })
         .withMessage('Mật khẩu phải có ít nhất 6 ký tự'),
     body('studentId')
@@ -33,6 +36,7 @@ router.post("/api/users/createStudent", [
         .notEmpty()
         .withMessage('Tên học sinh không được để trống'),
     body('email')
+        .trim()
         .isEmail()
         .withMessage('Email học sinh không hợp lệ'),
     body('phoneNumber')
@@ -65,38 +69,43 @@ router.post("/api/users/createStudent", [
         address
     } = req.body;
 
+    const authMode: "PASSWORD" | "GOOGLE" = req.body.authMode === "GOOGLE" ? "GOOGLE" : "PASSWORD";
+
+    if (authMode === "PASSWORD" && (!password || String(password).trim().length < 6)) {
+        throw new BadRequestError("Mật khẩu khởi tạo phải có ít nhất 6 ký tự");
+    }
+
+    const cleanStudentId = studentId.trim();
     const existingStudent = await prisma.student.findUnique({
-        where: { studentId }
+        where: { studentId: cleanStudentId }
     });
     if (existingStudent) {
         throw new BadRequestError("Mã học sinh (studentId) đã tồn tại");
     }
 
-    const existingEmail = await prisma.student.findFirst({
-        where: { email }
-    });
-    if (existingEmail) {
-        throw new BadRequestError("Email học sinh đã tồn tại");
-    }
+    const cleanUsername = await UserService.assertUniqueUsername(username);
+    const cleanEmail = await UserService.assertUniqueEmail(email);
 
     const userId = await UserService.getOrGenerateUserId(customUserId);
-    const hashedPassword = await Password.toHash(password);
+    const hashedPassword =
+        authMode === "PASSWORD" ? await Password.toHash(String(password).trim()) : null;
 
     const newStudentUser = await prisma.user.create({
         data: {
             userId,
-            username,
+            username: cleanUsername,
+            email: cleanEmail,
             password: hashedPassword,
             role: "STUDENT",
             student: {
                 create: {
-                    studentId,
-                    studentName,
-                    dateOfBirth,
-                    phoneNumber,
-                    email,
-                    gender,
-                    address
+                    studentId: cleanStudentId,
+                    studentName: studentName.trim(),
+                    dateOfBirth: dateOfBirth.trim(),
+                    phoneNumber: phoneNumber.trim(),
+                    email: cleanEmail,
+                    gender: gender.trim(),
+                    address: address.trim()
                 }
             }
         },
@@ -104,14 +113,18 @@ router.post("/api/users/createStudent", [
             id: true,
             userId: true,
             username: true,
+            email: true,
             role: true,
             createdAt: true,
             student: true
         }
     });
 
-    res.status(201).send(newStudentUser);
+    res.status(201).send({
+        ...newStudentUser,
+        authMode,
+        hasPassword: Boolean(hashedPassword)
+    });
 });
 
 export { router as createStudentRouter };
-
