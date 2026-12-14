@@ -125,6 +125,11 @@ const TeacherAnalyticsView = () => {
               <h5 className="fw-semibold mb-0" style={{ fontSize: '17px' }}>
                 Báo cáo thống kê & Dự đoán kết quả học tập (12 tuần)
               </h5>
+              {classes.find((c) => c.classId === selectedClassId)?.status === 'COMPLETED' && (
+                <span className="badge rounded-1 text-bg-secondary fw-medium">
+                  Đã hoàn thành
+                </span>
+              )}
               {analytics && (
                 <span
                   className={`badge rounded-1 border fw-medium ${
@@ -153,7 +158,7 @@ const TeacherAnalyticsView = () => {
             >
               {classes.map((cls) => (
                 <option key={cls.classId} value={cls.classId}>
-                  Lớp {cls.className} ({cls.classId})
+                  {cls.className} ({cls.classId}){cls.status === 'COMPLETED' ? ' — Đã hoàn thành' : ''}
                 </option>
               ))}
             </select>

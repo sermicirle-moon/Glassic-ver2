@@ -321,7 +321,7 @@ router.get('/api/users/students/me/classes/:classId/posts', requireStudent, asyn
     },
   });
 
-  if (!enrollment || enrollment.status !== 'ACTIVE') {
+  if (!enrollment || !['ACTIVE', 'COMPLETED'].includes(enrollment.status)) {
     throw new NotAuthorizedError();
   }
 

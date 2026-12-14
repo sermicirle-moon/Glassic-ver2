@@ -127,7 +127,7 @@ router.get('/api/users/teachers/me/classes/:classId/grades', requireTeacher, asy
     where: { classId },
     include: {
       enrollments: {
-        where: { status: 'ACTIVE' },
+        where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
         include: {
           student: true,
         },

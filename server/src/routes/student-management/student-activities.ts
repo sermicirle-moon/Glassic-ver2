@@ -9,7 +9,16 @@ const router = express.Router();
 
 const VALID_POST_CATEGORIES = new Set<string>(Object.values(PostCategory));
 
-// HỌC SINH: Lấy bảng điểm các lớp đang theo học / đã có điểm
+const classifyScore = (avg: number | null): string | null => {
+  if (avg === null) return null;
+  if (avg >= 9.0) return 'Xuất sắc';
+  if (avg >= 8.0) return 'Giỏi';
+  if (avg >= 6.5) return 'Khá';
+  if (avg >= 5.0) return 'Trung bình';
+  return 'Yếu';
+};
+
+// HỌC SINH: Lấy bảng điểm các lớp đang theo học / đã có điểm (đồng bộ 4 đầu điểm & trọng số từ giáo viên)
 router.get('/api/users/students/me/grades', requireStudent, async (req: Request, res: Response) => {
   const student = await prisma.student.findUnique({
     where: { userId: req.currentUser2!.userId },
@@ -53,38 +62,55 @@ router.get('/api/users/students/me/grades', requireStudent, async (req: Request,
   const gradeByClass = new Map(student.grades.map((g) => [g.classId, g]));
   const seenClassIds = new Set<string>();
 
-  const items = student.enrollments.map((enrollment) => {
-    seenClassIds.add(enrollment.classId);
-    const grade = gradeByClass.get(enrollment.classId);
+  const buildItem = (
+    cls: {
+      classId: string;
+      className: string;
+      grade: string;
+      attendanceWeight: number;
+      componentWeight: number;
+      midtermWeight: number;
+      finalWeight: number;
+      isGradeLocked: boolean;
+      homeroomTeacher?: { teacherName: string } | null;
+    },
+    enrollmentStatus: EnrollmentStatus,
+    grade?: (typeof student.grades)[number]
+  ) => {
+    const averageScore = grade?.averageScore ?? null;
     return {
-      classId: enrollment.class.classId,
-      className: enrollment.class.className,
-      grade: enrollment.class.grade,
-      enrollmentStatus: enrollment.status,
-      homeroomTeacherName: enrollment.class.homeroomTeacher?.teacherName || 'Chưa phân công',
+      classId: cls.classId,
+      className: cls.className,
+      grade: cls.grade,
+      enrollmentStatus,
+      homeroomTeacherName: cls.homeroomTeacher?.teacherName || 'Chưa phân công',
+      isGradeLocked: Boolean(cls.isGradeLocked),
+      weights: {
+        attendanceWeight: cls.attendanceWeight,
+        componentWeight: cls.componentWeight,
+        midtermWeight: cls.midtermWeight,
+        finalWeight: cls.finalWeight,
+      },
+      attendanceScore: grade?.attendanceScore ?? null,
+      componentScore: grade?.componentScore ?? null,
       midtermScore: grade?.midtermScore ?? null,
       finalScore: grade?.finalScore ?? null,
-      averageScore: grade?.averageScore ?? null,
+      averageScore,
+      classification: grade?.classification || classifyScore(averageScore),
       comment: grade?.comment || '',
       updatedAt: grade?.updatedAt || null,
     };
+  };
+
+  const items = student.enrollments.map((enrollment) => {
+    seenClassIds.add(enrollment.classId);
+    const grade = gradeByClass.get(enrollment.classId);
+    return buildItem(enrollment.class, enrollment.status, grade);
   });
 
-  // Phòng trường hợp có điểm ở lớp cũ không nằm trong enrollments hiện tại
   for (const grade of student.grades) {
     if (!seenClassIds.has(grade.classId)) {
-      items.push({
-        classId: grade.class.classId,
-        className: grade.class.className,
-        grade: grade.class.grade,
-        enrollmentStatus: EnrollmentStatus.COMPLETED,
-        homeroomTeacherName: grade.class.homeroomTeacher?.teacherName || 'Chưa phân công',
-        midtermScore: grade.midtermScore ?? null,
-        finalScore: grade.finalScore ?? null,
-        averageScore: grade.averageScore ?? null,
-        comment: grade.comment || '',
-        updatedAt: grade.updatedAt || null,
-      });
+      items.push(buildItem(grade.class, EnrollmentStatus.COMPLETED, grade));
     }
   }
 
@@ -101,6 +127,7 @@ router.get('/api/users/students/me/grades', requireStudent, async (req: Request,
       totalClasses: items.length,
       gradedClasses: scoredItems.length,
       overallAverage,
+      overallClassification: classifyScore(overallAverage),
     },
     grades: items,
   });
@@ -115,7 +142,7 @@ router.get('/api/users/students/me/posts', requireStudent, async (req: Request, 
     where: { userId: req.currentUser2!.userId },
     include: {
       enrollments: {
-        where: { status: EnrollmentStatus.ACTIVE },
+        where: { status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
         select: { classId: true },
       },
     },

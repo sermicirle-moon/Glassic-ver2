@@ -35,6 +35,8 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
   const [selectedCategory, setSelectedCategory] = useState('ALL');
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
   const [searchTerm, setSearchTerm] = useState('');
+  const [expandedPosts, setExpandedPosts] = useState({});
+  const [viewedPosts, setViewedPosts] = useState({});
 
   const fetchPosts = async () => {
     try {
@@ -57,6 +59,24 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
     fetchPosts();
   }, [selectedClassFilter, selectedCategory]);
 
+  // Ghi nhận lượt tương tác VIEW / DOWNLOAD để đồng bộ sang Báo cáo thống kê của giáo viên
+  const recordPostClick = async (postId, actionType = 'VIEW') => {
+    try {
+      await axios.post(`/api/users/posts/${postId}/click`, { actionType });
+    } catch {
+      // Không chặn trải nghiệm người dùng nếu ghi nhận thống kê lỗi tạm thời
+    }
+  };
+
+  const handleTogglePost = (postId) => {
+    const willOpen = !expandedPosts[postId];
+    setExpandedPosts((prev) => ({ ...prev, [postId]: willOpen }));
+    if (willOpen) {
+      setViewedPosts((prev) => ({ ...prev, [postId]: true }));
+      recordPostClick(postId, 'VIEW');
+    }
+  };
+
   const filteredPosts = posts.filter((post) => {
     const q = searchTerm.trim().toLowerCase();
     if (!q) return true;
@@ -75,7 +95,7 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
           <div>
             <h5 className="fw-bold text-dark mb-0">Thông Báo, Tài Liệu & Bài Tập</h5>
             <small className="text-secondary">
-              Cập nhật các bài đăng mới nhất từ giảng viên của lớp bạn đang theo học
+              Cập nhật các bài đăng mới nhất từ giảng viên (lượt xem & tải tài liệu được đồng bộ sang thống kê lớp)
             </small>
           </div>
           <button
@@ -167,6 +187,9 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
               cls: 'text-bg-secondary',
               icon: '📄',
             };
+            const isOpen = Boolean(expandedPosts[post.id]);
+            const isViewed = Boolean(viewedPosts[post.id]);
+
             return (
               <div
                 key={post.id}
@@ -189,19 +212,44 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
                         {post.class.className} ({post.class.grade})
                       </span>
                     )}
+                    {isViewed && (
+                      <span className="badge text-bg-light border text-success rounded-1" style={{ fontSize: '10.5px' }}>
+                        ✓ Đã xem
+                      </span>
+                    )}
                   </div>
-                  <small className="text-muted" style={{ fontSize: '11.5px' }}>
-                    {formatDateTime(post.createdAt)}
-                  </small>
+                  <div className="d-flex align-items-center gap-2">
+                    <small className="text-muted" style={{ fontSize: '11.5px' }}>
+                      {formatDateTime(post.createdAt)}
+                    </small>
+                    <button
+                      type="button"
+                      onClick={() => handleTogglePost(post.id)}
+                      className="btn btn-outline-dark btn-sm rounded-1 px-2 py-0"
+                      style={{ fontSize: '12px' }}
+                    >
+                      {isOpen ? 'Thu gọn' : 'Xem chi tiết'}
+                    </button>
+                  </div>
                 </div>
 
-                <h6 className="fw-bold text-dark mb-2">{post.title}</h6>
-                <div
-                  className="text-dark small mb-2"
-                  style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}
+                <h6
+                  className="fw-bold text-dark mb-1"
+                  role="button"
+                  style={{ cursor: 'pointer' }}
+                  onClick={() => handleTogglePost(post.id)}
                 >
-                  {post.content}
-                </div>
+                  {post.title}
+                </h6>
+
+                {isOpen && (
+                  <div
+                    className="text-dark small my-2 p-3 bg-light border rounded-1"
+                    style={{ whiteSpace: 'pre-wrap', lineHeight: 1.6 }}
+                  >
+                    {post.content}
+                  </div>
+                )}
 
                 <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 pt-2 border-top mt-2">
                   <small className="text-secondary" style={{ fontSize: '12px' }}>
@@ -213,10 +261,11 @@ const StudentPostsView = ({ activeClass, activeClasses = [] }) => {
                       href={post.attachmentUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      className="btn btn-outline-dark btn-sm rounded-1 px-3"
+                      onClick={() => recordPostClick(post.id, 'DOWNLOAD')}
+                      className="btn btn-dark btn-sm rounded-1 px-3"
                       style={{ fontSize: '12px' }}
                     >
-                      📎 Mở tài liệu đính kèm
+                      📎 Mở / Tải tài liệu đính kèm
                     </a>
                   )}
                 </div>

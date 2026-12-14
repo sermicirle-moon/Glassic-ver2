@@ -19,6 +19,7 @@ const TeacherAttendanceView = () => {
 
   // State khi mở chi tiết 1 buổi học để điểm danh
   const [activeSchedule, setActiveSchedule] = useState(null);
+  const [lessonTopic, setLessonTopic] = useState('');
   const [records, setRecords] = useState([]);
   const [loadingSheet, setLoadingSheet] = useState(false);
   const [saveSuccess, setSaveSuccess] = useState('');
@@ -48,6 +49,7 @@ const TeacherAttendanceView = () => {
     try {
       const { data } = await axios.get(`/api/users/teachers/me/schedules/${scheduleId}/attendance`);
       setActiveSchedule(data.schedule);
+      setLessonTopic(data.schedule?.lessonTopic || '');
       setRecords(data.students || []);
     } catch (err) {
       setListError('Không thể tải danh sách học sinh cho buổi học này.');
@@ -58,6 +60,7 @@ const TeacherAttendanceView = () => {
 
   const handleBackToSchedules = () => {
     setActiveSchedule(null);
+    setLessonTopic('');
     setRecords([]);
     setSaveSuccess('');
     fetchSchedules();
@@ -98,15 +101,24 @@ const TeacherAttendanceView = () => {
       : '',
     method: 'post',
     body: {
+      lessonTopic,
       records: records.map((r) => ({
         studentId: r.studentId,
         status: r.status,
         notes: r.notes,
       })),
     },
-    onSuccess: () => {
-      setActiveSchedule((prev) => (prev ? { ...prev, isConfirmed: true } : prev));
-      setSaveSuccess('Đã xác nhận và lưu dữ liệu điểm danh thành công.');
+    onSuccess: (data) => {
+      setActiveSchedule((prev) =>
+        prev
+          ? {
+              ...prev,
+              isConfirmed: true,
+              lessonTopic: data?.lessonTopic !== undefined ? data.lessonTopic : lessonTopic,
+            }
+          : prev
+      );
+      setSaveSuccess('Đã xác nhận và lưu nội dung buổi học cùng dữ liệu điểm danh thành công.');
     },
   });
 
@@ -207,6 +219,28 @@ const TeacherAttendanceView = () => {
         </div>
 
         <form onSubmit={handleConfirmSubmit}>
+          {/* Ô nhập / cập nhật Nội dung buổi học */}
+          <div className="p-3 px-4 border-bottom bg-white">
+            <label
+              htmlFor="lesson-topic-input"
+              className="form-label fw-semibold text-dark mb-1"
+              style={{ fontSize: '13px' }}
+            >
+              Nội dung buổi học
+            </label>
+            <input
+              id="lesson-topic-input"
+              type="text"
+              className="form-control form-control-sm rounded-1"
+              placeholder="Nhập nội dung / chủ đề bài giảng của buổi học này..."
+              value={lessonTopic}
+              onChange={(e) => {
+                setSaveSuccess('');
+                setLessonTopic(e.target.value);
+              }}
+            />
+          </div>
+
           {saveSuccess && (
             <div className="p-3 pb-0">
               <div className="alert alert-success rounded-1 py-2 px-3 small mb-0">

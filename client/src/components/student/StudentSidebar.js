@@ -62,12 +62,12 @@ const StudentSidebar = ({ activeTab, setActiveTab, activeClass, activeClasses = 
             >
               {activeClasses.map((c) => (
                 <option key={c.classId} value={c.classId}>
-                  {c.className} ({c.grade})
+                  {c.className} ({c.grade}){c.status === 'COMPLETED' ? ' — Đã hoàn thành' : ''}
                 </option>
               ))}
             </select>
             <div className="text-muted small" style={{ fontSize: '11px' }}>
-              Bạn đang học {activeClasses.length} lớp
+              Bạn có {activeClasses.length} lớp học
             </div>
           </div>
         ) : (
@@ -75,8 +75,13 @@ const StudentSidebar = ({ activeTab, setActiveTab, activeClass, activeClasses = 
             {activeClass ? `${activeClass.className} (${activeClass.grade})` : 'Chưa xếp lớp'}
           </div>
         )}
-        <div className="text-success small mt-1" style={{ fontSize: '11px' }}>
-          ● Đang theo học
+        <div
+          className={`small mt-1 ${
+            activeClass?.status === 'COMPLETED' ? 'text-secondary' : 'text-success'
+          }`}
+          style={{ fontSize: '11px' }}
+        >
+          {activeClass?.status === 'COMPLETED' ? '● Đã hoàn thành' : '● Đang theo học'}
         </div>
       </div>
     </div>

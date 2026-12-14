@@ -24,8 +24,20 @@ router.delete("/api/users/students/:studentId", requireAdmin, async (req: Reques
         throw new NotFoundError();
     }
 
-    // Xóa đồng thời Student và User liên kết trong 1 transaction để giải phóng email & username
+    // Xóa đồng thời các bản ghi phụ thuộc, Student và User trong 1 transaction để tránh lỗi FK và giải phóng email/username
     await prisma.$transaction([
+        prisma.invoice.deleteMany({
+            where: { studentId: String(studentId) }
+        }),
+        prisma.grade.deleteMany({
+            where: { studentId: String(studentId) }
+        }),
+        prisma.attendanceRecord.deleteMany({
+            where: { studentId: String(studentId) }
+        }),
+        prisma.student_Class.deleteMany({
+            where: { studentId: String(studentId) }
+        }),
         prisma.student.delete({
             where: { studentId: String(studentId) }
         }),

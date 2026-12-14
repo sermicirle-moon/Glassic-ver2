@@ -26,7 +26,7 @@ router.get('/api/users/teachers/me/classes', requireTeacher, async (req: Request
       _count: {
         select: {
           enrollments: {
-            where: { status: 'ACTIVE' },
+            where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
           },
         },
       },

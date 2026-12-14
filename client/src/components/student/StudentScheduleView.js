@@ -19,13 +19,24 @@ const StudentScheduleView = ({ activeClass }) => {
       const res = await axios.get('/api/users/schedules', {
         params: { classId: activeClass.classId }
       });
-      setSchedules(res.data || []);
+      const data = res.data || [];
+      setSchedules(data);
+
+      // Nếu là lớp đã hoàn thành, tự nhảy lịch về buổi học cuối cùng để hiển thị ngay trên lịch
+      if (activeClass.status === 'COMPLETED' && data.length > 0) {
+        const latest = data[data.length - 1];
+        if (latest?.startTime) {
+          setCurrentDate(new Date(latest.startTime));
+        }
+      } else {
+        setCurrentDate(new Date());
+      }
     } catch (err) {
       console.error('Lỗi khi tải thời khóa biểu:', err);
     } finally {
       setLoading(false);
     }
-  }, [activeClass?.classId]);
+  }, [activeClass?.classId, activeClass?.status]);
 
   useEffect(() => {
     fetchSchedules();
@@ -127,6 +138,11 @@ const StudentScheduleView = ({ activeClass }) => {
           <span className="badge text-bg-light border text-secondary rounded-1 fw-normal px-2 py-1" style={{ fontSize: '11px' }}>
             Lớp: {activeClass.className}
           </span>
+          {activeClass.status === 'COMPLETED' && (
+            <span className="badge text-bg-success rounded-1 px-2 py-1" style={{ fontSize: '11px' }}>
+              ✓ Đã hoàn thành
+            </span>
+          )}
         </div>
 
         {/* Nút chuyển chế độ xem Tháng / Tuần / Ngày */}

@@ -15,7 +15,8 @@ router.get("/api/users/students/me", requireStudent, async (req: Request, res: R
         where: { userId: req.currentUser2!.userId },
         include: {
             enrollments: {
-                where: { status: EnrollmentStatus.ACTIVE },
+                where: { status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } },
+                orderBy: [{ status: "asc" }, { joinDate: "desc" }],
                 include: {
                     class: {
                         include: {
@@ -30,7 +31,7 @@ router.get("/api/users/students/me", requireStudent, async (req: Request, res: R
                             _count: {
                                 select: {
                                     enrollments: {
-                                        where: { status: EnrollmentStatus.ACTIVE }
+                                        where: { status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] } }
                                     }
                                 }
                             }

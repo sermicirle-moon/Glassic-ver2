@@ -87,7 +87,7 @@ router.get('/api/users/teachers/me/classes/:classId/analytics', requireTeacher, 
     where: { classId },
     include: {
       enrollments: {
-        where: { status: 'ACTIVE' },
+        where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
         include: { student: true },
         orderBy: { studentId: 'asc' },
       },
