@@ -89,6 +89,8 @@ model Student {
   attendance      AttendanceRecord[]
 
   grades          Grade[]
+
+  postClicks      PostClick[]
 }
 
 model Class {
@@ -104,6 +106,13 @@ model Class {
   homeroomTeacherId String?
   homeroomTeacher   Teacher?    @relation(fields: [homeroomTeacherId], references: [teacherId])
   
+  // Cấu hình trọng số điểm & khóa sổ điểm
+  attendanceWeight  Float       @default(0.1)
+  componentWeight   Float       @default(0.2)
+  midtermWeight     Float       @default(0.3)
+  finalWeight       Float       @default(0.4)
+  isGradeLocked     Boolean     @default(false)
+
   enrollments       Student_Class[]
 
   schedules         Schedule[]
@@ -154,17 +163,20 @@ model AttendanceRecord {
 }
 
 model Grade {
-  id             Int      @id @default(autoincrement())
-  studentId      String
-  classId        String
-  midtermScore   Float?
-  finalScore     Float?
-  averageScore   Float?
-  comment        String?
-  updatedAt      DateTime @updatedAt
+  id              Int      @id @default(autoincrement())
+  studentId       String
+  classId         String
+  attendanceScore Float?
+  componentScore  Float?
+  midtermScore    Float?
+  finalScore      Float?
+  averageScore    Float?
+  classification  String?
+  comment         String?
+  updatedAt       DateTime @updatedAt
 
-  student        Student  @relation(fields: [studentId], references: [studentId])
-  class          Class    @relation(fields: [classId], references: [classId])
+  student         Student  @relation(fields: [studentId], references: [studentId])
+  class           Class    @relation(fields: [classId], references: [classId])
 
   @@unique([studentId, classId])
 }
@@ -183,4 +195,19 @@ model Post {
 
   class         Class        @relation(fields: [classId], references: [classId])
   teacher       Teacher      @relation(fields: [teacherId], references: [teacherId])
+
+  clicks        PostClick[]
+}
+model PostClick {
+  id         Int      @id @default(autoincrement())
+  postId     Int
+  studentId  String
+  actionType String   @default("VIEW") // VIEW | DOWNLOAD
+  createdAt  DateTime @default(now())
+
+  post       Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  student    Student  @relation(fields: [studentId], references: [studentId], onDelete: Cascade)
+
+  @@index([studentId, createdAt])
+  @@index([postId])
 }

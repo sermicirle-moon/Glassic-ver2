@@ -6,6 +6,7 @@ import TeacherClassListView from './TeacherClassListView';
 import TeacherAttendanceView from './TeacherAttendanceView';
 import TeacherGradesView from './TeacherGradesView';
 import TeacherPostsView from './TeacherPostsView';
+import TeacherAnalyticsView from './TeacherAnalyticsView';
 
 const TeacherDashboard = ({ currentUser }) => {
   const router = useRouter();
@@ -32,6 +33,8 @@ const TeacherDashboard = ({ currentUser }) => {
         return <TeacherGradesView />;
       case 'posts':
         return <TeacherPostsView />;
+      case 'analytics':
+        return <TeacherAnalyticsView />;
       case 'profile':
       default:
         return <TeacherProfileView currentUser={currentUser} />;

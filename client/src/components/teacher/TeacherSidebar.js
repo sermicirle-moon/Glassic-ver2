@@ -6,7 +6,8 @@ const TeacherSidebar = ({ activeTab, setActiveTab }) => {
     { id: 'classes', label: 'Danh sách lớp' },
     { id: 'attendance', label: 'Điểm danh' },
     { id: 'grades', label: 'Kết quả học tập' },
-    { id: 'posts', label: 'Quản lý bài đăng' }
+    { id: 'posts', label: 'Quản lý bài đăng' },
+    { id: 'analytics', label: 'Báo cáo & Thống kê' }
   ];
 
   return (

@@ -4,6 +4,7 @@ import { getMyClassesRouter } from "./get-my-classes.js";
 import { teacherAttendanceRouter } from "./teacher-attendance.js";
 import { teacherGradesRouter } from "./teacher-grades.js";
 import { teacherPostsRouter } from "./teacher-posts.js";
+import { teacherAnalyticsRouter } from "./teacher-analytics.js";
 import { getTeachersRouter } from "./get-teachers.js";
 import { getTeacherDetailRouter } from "./get-teacher-detail.js";
 import { createTeacherRouter } from "./create-teacher.js";
@@ -19,6 +20,7 @@ router.use(getMyClassesRouter);
 router.use(teacherAttendanceRouter);
 router.use(teacherGradesRouter);
 router.use(teacherPostsRouter);
+router.use(teacherAnalyticsRouter);
 
 // Các route quản trị giáo viên (ADMIN)
 router.use(getTeachersRouter);
