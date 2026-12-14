@@ -36,25 +36,27 @@ spec:
               protocol: TCP
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Local dev cho phép Skaffold File Sync ghi file .js/.css và Next.js dev ghi .next/
+            readOnlyRootFilesystem: false
             capabilities:
               drop:
                 - ALL
           resources:
             requests:
-              cpu: "100m"
-              memory: "128Mi"
+              cpu: "150m"
+              memory: "256Mi"
               ephemeral-storage: "64Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
-              ephemeral-storage: "256Mi"
+              cpu: "1000m"
+              memory: "1Gi"
+              ephemeral-storage: "512Mi"
           startupProbe:
             httpGet:
               path: /
               port: 3000
             periodSeconds: 3
-            failureThreshold: 20
+            timeoutSeconds: 5
+            failureThreshold: 40
           livenessProbe:
             httpGet:
               path: /
@@ -73,7 +75,9 @@ spec:
             failureThreshold: 3
           env:
             - name: NODE_ENV
-              value: "production"
+              value: "development"
+            - name: HOSTNAME
+              value: "0.0.0.0"
             - name: NEXT_TELEMETRY_DISABLED
               value: "1"
             - name: INTERNAL_API_URL
