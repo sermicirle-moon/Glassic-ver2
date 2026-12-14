@@ -1,5 +1,7 @@
 apiVersion: skaffold/v2alpha3
 kind: Config
+# Local dev (`skaffold dev`): build 1 lần rồi dùng File Sync (hot-reload ~1s), KHÔNG rebuild image mới mỗi lần Ctrl+S
+# Production Hardened chạy trên Azure K3s dùng riêng `infra/k8s-prod/` + `scripts/deploy-k3s.sh`
 deploy:
   kubectl:
     manifests:
@@ -16,9 +18,19 @@ build:
       context: server
       docker:
         dockerfile: Dockerfile
-        target: production
+        target: dev
+      sync:
+        manual:
+          - src: "src/**/*.ts"
+            dest: .
     - image: xenlulozo/glassic-client-v2
       context: client
       docker:
         dockerfile: Dockerfile
-        target: production
+        target: dev
+      sync:
+        manual:
+          - src: "src/**/*.js"
+            dest: .
+          - src: "src/**/*.css"
+            dest: .

@@ -3,6 +3,7 @@ import type { Request, Response } from 'express';
 import { prisma } from '../../service/prisma.js';
 import { requireTeacher } from '../../middlewares/require-teacher.js';
 import { Password } from '../../service/password.js';
+import { UserService } from '../../service/user-service.js';
 import { BadRequestError, NotFoundError } from '@xen-tickets/common';
 
 const router = express.Router();
@@ -42,17 +43,35 @@ router.put('/api/users/teachers/me', requireTeacher, async (req: Request, res: R
     throw new NotFoundError();
   }
 
-  const updatedTeacher = await prisma.teacher.update({
-    where: { teacherId: existingTeacher.teacherId },
-    data: {
-      teacherName: teacherName.trim(),
-      email: email !== undefined ? email : existingTeacher.email,
-      phoneNumber: phoneNumber !== undefined ? phoneNumber : existingTeacher.phoneNumber,
-      gender: gender !== undefined ? gender : existingTeacher.gender,
-      dateOfBirth: dateOfBirth !== undefined ? dateOfBirth : existingTeacher.dateOfBirth,
-      address: address !== undefined ? address : existingTeacher.address,
-    },
-  });
+  let nextEmail = existingTeacher.email;
+  let emailChanged = false;
+  if (email !== undefined) {
+    const cleanEmail = await UserService.assertUniqueEmail(String(email), userId);
+    const prevEmail = UserService.normalizeEmail(existingTeacher.email);
+    emailChanged = prevEmail !== cleanEmail;
+    nextEmail = cleanEmail;
+  }
+
+  const [, updatedTeacher] = await prisma.$transaction([
+    prisma.user.update({
+      where: { userId },
+      data: {
+        ...(email !== undefined ? { email: nextEmail } : {}),
+        ...(emailChanged ? { googleId: null } : {}),
+      },
+    }),
+    prisma.teacher.update({
+      where: { teacherId: existingTeacher.teacherId },
+      data: {
+        teacherName: teacherName.trim(),
+        email: nextEmail,
+        phoneNumber: phoneNumber !== undefined ? phoneNumber : existingTeacher.phoneNumber,
+        gender: gender !== undefined ? gender : existingTeacher.gender,
+        dateOfBirth: dateOfBirth !== undefined ? dateOfBirth : existingTeacher.dateOfBirth,
+        address: address !== undefined ? address : existingTeacher.address,
+      },
+    }),
+  ]);
 
   res.send(updatedTeacher);
 });
@@ -76,6 +95,12 @@ router.put('/api/users/teachers/me/password', requireTeacher, async (req: Reques
 
   if (!user) {
     throw new NotFoundError();
+  }
+
+  if (!user.password) {
+    throw new BadRequestError(
+      'Tài khoản này đang dùng đăng nhập Google và chưa có mật khẩu. Vui lòng dùng chức năng Quên mật khẩu (OTP qua email) để thiết lập mật khẩu lần đầu.'
+    );
   }
 
   const isMatch = await Password.compare(user.password, currentPassword);

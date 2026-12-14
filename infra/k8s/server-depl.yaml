@@ -71,18 +71,19 @@ spec:
               protocol: TCP
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Local dev cho phép Skaffold File Sync ghi file .ts (Production ở infra/k8s-prod giữ readOnlyRootFilesystem: true)
+            readOnlyRootFilesystem: false
             capabilities:
               drop:
                 - ALL
           resources:
             requests:
               cpu: "100m"
-              memory: "128Mi"
+              memory: "192Mi"
               ephemeral-storage: "64Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: "750m"
+              memory: "768Mi"
               ephemeral-storage: "256Mi"
           startupProbe:
             httpGet:
@@ -108,7 +109,7 @@ spec:
             failureThreshold: 3
           env:
             - name: NODE_ENV
-              value: "production"
+              value: "development"
             - name: COOKIE_SECURE
               value: "true"
             - name: HOME
@@ -123,6 +124,32 @@ spec:
                 secretKeyRef:
                   name: jwt-secret
                   key: JWT_KEY
+            - name: APP_BASE_URL
+              value: "https://glassic.dev"
+            - name: GOOGLE_CLIENT_ID
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: GOOGLE_CLIENT_ID
+                  optional: true
+            - name: GOOGLE_CLIENT_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: GOOGLE_CLIENT_SECRET
+                  optional: true
+            - name: RESEND_API_KEY
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: RESEND_API_KEY
+                  optional: true
+            - name: MAIL_FROM
+              valueFrom:
+                secretKeyRef:
+                  name: auth-secret
+                  key: MAIL_FROM
+                  optional: true
           volumeMounts:
             - name: tmp
               mountPath: /tmp

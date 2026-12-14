@@ -11,6 +11,13 @@ router.get("/api/users/students", requireAdmin, async (req: Request, res: Respon
     const students = await prisma.student.findMany({
         orderBy: { studentId: 'asc' },
         include: {
+            user: {
+                select: {
+                    username: true,
+                    password: true,
+                    googleId: true
+                }
+            },
             enrollments: {
                 orderBy: { joinDate: 'desc' },
                 select: { classId: true, status: true }
@@ -18,12 +25,15 @@ router.get("/api/users/students", requireAdmin, async (req: Request, res: Respon
         }
     });
 
-    const result = students.map((s) => {
+    const result = students.map(({ user, ...s }) => {
         const activeEnrollments = s.enrollments.filter((e) => e.status === EnrollmentStatus.ACTIVE);
         const activeClassIds = activeEnrollments.map((e) => e.classId);
         const lastEnrollment = s.enrollments[0];
         return {
             ...s,
+            username: user?.username || '',
+            hasPassword: Boolean(user?.password),
+            googleLinked: Boolean(user?.googleId),
             classId: activeClassIds[0] ?? null,
             classIds: activeClassIds,
             lastClassId: lastEnrollment?.classId ?? null,

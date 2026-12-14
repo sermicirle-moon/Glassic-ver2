@@ -43,16 +43,34 @@ enum PostCategory {
 // ================= MODELS =================
 
 model User {
-  id        Int      @id @default(autoincrement())
-  userId    String   @unique 
-  username  String  
-  email     String?  @unique
-  password  String
-  role      Role     @default(STUDENT)
-  createdAt DateTime @default(now())
-  
-  teacher   Teacher?
-  student   Student?
+  id                Int                @id @default(autoincrement())
+  userId            String             @unique
+  username          String             @unique
+  email             String?            @unique
+  password          String?
+  googleId          String?            @unique
+  role              Role               @default(STUDENT)
+  createdAt         DateTime           @default(now())
+
+  teacher           Teacher?
+  student           Student?
+  passwordResetOtps PasswordResetOtp[]
+}
+
+model PasswordResetOtp {
+  id        Int       @id @default(autoincrement())
+  userId    String
+  email     String
+  otpHash   String
+  attempts  Int       @default(0)
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  user      User      @relation(fields: [userId], references: [userId], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([email, createdAt])
 }
 
 model Teacher {
