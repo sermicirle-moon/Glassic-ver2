@@ -71,18 +71,19 @@ spec:
               protocol: TCP
           securityContext:
             allowPrivilegeEscalation: false
-            readOnlyRootFilesystem: true
+            # Local dev cho phép Skaffold File Sync ghi file .ts (Production ở infra/k8s-prod giữ readOnlyRootFilesystem: true)
+            readOnlyRootFilesystem: false
             capabilities:
               drop:
                 - ALL
           resources:
             requests:
               cpu: "100m"
-              memory: "128Mi"
+              memory: "192Mi"
               ephemeral-storage: "64Mi"
             limits:
-              cpu: "500m"
-              memory: "512Mi"
+              cpu: "750m"
+              memory: "768Mi"
               ephemeral-storage: "256Mi"
           startupProbe:
             httpGet:
@@ -108,7 +109,7 @@ spec:
             failureThreshold: 3
           env:
             - name: NODE_ENV
-              value: "production"
+              value: "development"
             - name: COOKIE_SECURE
               value: "true"
             - name: HOME
