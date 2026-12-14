@@ -7,6 +7,7 @@ const AdminSidebar = ({ activeTab, setActiveTab, currentUser }) => {
     { id: 'schedules', label: 'Lịch học' },
     { id: 'teachers', label: 'Giáo viên' },
     { id: 'students', label: 'Học sinh' },
+    { id: 'invoices', label: 'Hóa đơn & Học phí' },
     ...(isSuperAdmin(currentUser?.role) ? [{ id: 'admins', label: 'Quản trị viên' }] : []),
     { id: 'overview', label: 'Tổng quan' }
   ];

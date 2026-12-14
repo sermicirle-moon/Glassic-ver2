@@ -6,11 +6,14 @@ import StudentScheduleView from './StudentScheduleView';
 import StudentOverviewView from './StudentOverviewView';
 import StudentClassView from './StudentClassView';
 import StudentAttendanceView from './StudentAttendanceView';
+import StudentGradesView from './StudentGradesView';
+import StudentPostsView from './StudentPostsView';
+import StudentBillingView from './StudentBillingView';
 import StudentProfileView from './StudentProfileView';
 
 const StudentDashboard = ({ currentUser }) => {
   const router = useRouter();
-  const [activeTab, setActiveTab] = useState('schedule');
+  const [activeTab, setActiveTab] = useState('overview');
   const [studentData, setStudentData] = useState(null);
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -87,13 +90,10 @@ const StudentDashboard = ({ currentUser }) => {
     }
 
     switch (activeTab) {
-      case 'overview':
+      case 'schedule':
         return (
-          <StudentOverviewView
-            student={studentData?.student}
+          <StudentScheduleView
             activeClass={currentClass}
-            attendance={studentData?.attendance}
-            setActiveTab={handleTabChange}
           />
         );
       case 'my-class':
@@ -109,6 +109,25 @@ const StudentDashboard = ({ currentUser }) => {
             attendance={studentData?.attendance}
           />
         );
+      case 'grades':
+        return (
+          <StudentGradesView
+            activeClass={currentClass}
+          />
+        );
+      case 'posts':
+        return (
+          <StudentPostsView
+            activeClass={currentClass}
+            activeClasses={activeClasses}
+          />
+        );
+      case 'billing':
+        return (
+          <StudentBillingView
+            student={studentData?.student}
+          />
+        );
       case 'profile':
         return (
           <StudentProfileView
@@ -116,11 +135,14 @@ const StudentDashboard = ({ currentUser }) => {
             onProfileUpdated={handleProfileUpdated}
           />
         );
-      case 'schedule':
+      case 'overview':
       default:
         return (
-          <StudentScheduleView
+          <StudentOverviewView
+            student={studentData?.student}
             activeClass={currentClass}
+            attendance={studentData?.attendance}
+            setActiveTab={handleTabChange}
           />
         );
     }
