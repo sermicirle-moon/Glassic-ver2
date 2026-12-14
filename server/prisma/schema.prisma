@@ -40,6 +40,13 @@ enum PostCategory {
   ASSIGNMENT
 }
 
+enum InvoiceStatus {
+  UNPAID
+  PENDING_CONFIRMATION
+  PAID
+  CANCELLED
+}
+
 // ================= MODELS =================
 
 model User {
@@ -89,6 +96,8 @@ model Student {
   attendance      AttendanceRecord[]
 
   grades          Grade[]
+
+  invoices        Invoice[]
 }
 
 model Class {
@@ -111,6 +120,8 @@ model Class {
   grades            Grade[]
 
   posts             Post[]
+
+  invoices          Invoice[]
 }
 
 model Student_Class {
@@ -183,4 +194,29 @@ model Post {
 
   class         Class        @relation(fields: [classId], references: [classId])
   teacher       Teacher      @relation(fields: [teacherId], references: [teacherId])
+}
+
+model Invoice {
+  id                 Int           @id @default(autoincrement())
+  invoiceCode        String        @unique
+  title              String
+  description        String?
+  amount             Int
+  dueDate            DateTime?
+  status             InvoiceStatus @default(UNPAID)
+  bankCode           String
+  bankAccountNo      String
+  bankAccountName    String
+  transferContent    String
+  paymentMethod      String        @default("BANK_TRANSFER")
+  paymentNote        String?
+  studentSubmittedAt DateTime?
+  paidAt             DateTime?
+  studentId          String
+  classId            String?
+  createdAt          DateTime      @default(now())
+  updatedAt          DateTime      @updatedAt
+
+  student            Student       @relation(fields: [studentId], references: [studentId])
+  class              Class?        @relation(fields: [classId], references: [classId])
 }

@@ -2,10 +2,13 @@ import React from 'react';
 
 const StudentSidebar = ({ activeTab, setActiveTab, activeClass, activeClasses = [], onSelectClass }) => {
   const menuItems = [
-    { id: 'schedule', label: 'Thời khóa biểu', icon: '📅' },
     { id: 'overview', label: 'Tổng quan', icon: '📊' },
+    { id: 'schedule', label: 'Thời khóa biểu', icon: '📅' },
     { id: 'my-class', label: 'Lớp học của tôi', icon: '🏫' },
     { id: 'attendance', label: 'Điểm danh', icon: '📋' },
+    { id: 'grades', label: 'Kết quả học tập', icon: '🎓' },
+    { id: 'posts', label: 'Thông báo & Tài liệu', icon: '📢' },
+    { id: 'billing', label: 'Học phí & Thanh toán', icon: '💳' },
     { id: 'profile', label: 'Hồ sơ cá nhân', icon: '👤' }
   ];
 

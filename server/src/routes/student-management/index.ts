@@ -6,10 +6,12 @@ import { NotFoundError } from "@xen-tickets/common";
 import { getStudentsRouter } from "./get-students.js";
 import { createStudentRouter } from "./create-student.js";
 import { getStudentProfileRouter } from "./get-my-student-profile.js";
+import { studentActivitiesRouter } from "./student-activities.js";
 
 const router = express.Router();
 
 router.use(getStudentProfileRouter);
+router.use(studentActivitiesRouter);
 router.use(getStudentsRouter);
 router.use(createStudentRouter);
 

@@ -5,6 +5,7 @@ import ClassManagementView from './ClassManagementView';
 import ScheduleManagementView from './ScheduleManagementView';
 import TeacherManagementView from './TeacherManagementView';
 import StudentManagementView from './StudentManagementView';
+import InvoiceManagementView from './InvoiceManagementView';
 import AdminManagementView from './AdminManagementView';
 import OverviewView from './OverviewView';
 import { isSuperAdmin } from '../../utils/roles';
@@ -40,6 +41,8 @@ const AdminDashboard = ({ currentUser }) => {
         return <TeacherManagementView />;
       case 'students':
         return <StudentManagementView />;
+      case 'invoices':
+        return <InvoiceManagementView />;
       case 'admins':
         return superAdmin ? (
           <AdminManagementView currentUser={currentUser} />
