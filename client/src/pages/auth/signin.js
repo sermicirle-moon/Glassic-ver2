@@ -25,6 +25,7 @@ export default () => {
   const router = useRouter();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
   const [googleEnabled, setGoogleEnabled] = useState(false);
 
   const queryErrorCode =
@@ -61,100 +62,155 @@ export default () => {
   };
 
   return (
-    <div className="container py-5">
-      <div className="row justify-content-center">
-        <div className="col-12 col-md-6 col-lg-4">
-          <div className="card border rounded-1 bg-white">
-            <div className="card-body p-4">
-              <div className="mb-4">
-                <span className="badge text-bg-light border text-secondary rounded-1 mb-2">
-                  Hệ thống Glassic
-                </span>
-                <h4 className="fw-bold text-dark mb-1">Đăng Nhập</h4>
-                <p className="text-secondary small mb-0">
-                  Nhập tên đăng nhập hoặc email để truy cập hệ thống
-                </p>
+    <div
+      className="container d-flex align-items-center justify-content-center py-5"
+      style={{ minHeight: 'calc(100vh - 110px)' }}
+    >
+      <div className="w-100" style={{ maxWidth: '420px' }}>
+        <div className="card border rounded-1 bg-white shadow-sm">
+          <div className="card-body p-4 p-sm-5">
+            {/* Header căn giữa */}
+            <div className="text-center mb-4">
+              <span
+                className="badge text-bg-light border text-secondary rounded-1 mb-2 px-2 py-1 fw-semibold"
+                style={{ fontSize: '11px', letterSpacing: '0.4px' }}
+              >
+                HỆ THỐNG GLASSIC
+              </span>
+              <h3 className="fw-bold text-dark mb-1">Đăng Nhập</h3>
+              <p className="text-secondary small mb-0">
+                Nhập tên đăng nhập hoặc email để truy cập hệ thống
+              </p>
+            </div>
+
+            {googleErrorMessage && (
+              <div className="alert alert-danger rounded-1 border py-2 px-3 small mb-3" role="alert">
+                {googleErrorMessage}
+              </div>
+            )}
+
+            <form onSubmit={onSubmit}>
+              <div className="mb-3">
+                <label className="form-label small fw-semibold text-dark mb-1">
+                  Tên đăng nhập hoặc Email
+                </label>
+                <input
+                  required
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  autoComplete="username"
+                  className="form-control rounded-1"
+                  style={{ fontSize: '14px', padding: '0.5rem 0.75rem' }}
+                  placeholder="VD: nguyenvanan hoặc an@gmail.com"
+                  autoFocus
+                />
               </div>
 
-              {googleErrorMessage && (
-                <div className="alert alert-danger rounded-1 border py-2 px-3 small mb-3" role="alert">
-                  {googleErrorMessage}
-                </div>
-              )}
-
-              <form onSubmit={onSubmit}>
-                <div className="mb-3">
-                  <label className="form-label small fw-semibold text-secondary">
-                    Tên đăng nhập hoặc Email
+              <div className="mb-3">
+                <div className="d-flex justify-content-between align-items-center mb-1">
+                  <label className="form-label small fw-semibold text-dark mb-0">
+                    Mật khẩu
                   </label>
-                  <input
-                    required
-                    value={identifier}
-                    onChange={(e) => setIdentifier(e.target.value)}
-                    autoComplete="username"
-                    className="form-control form-control-sm rounded-1"
-                    placeholder="VD: nguyenvanan hoặc an@gmail.com"
-                    autoFocus
-                  />
+                  <Link
+                    href="/auth/forgot-password"
+                    className="small fw-semibold text-primary text-decoration-none"
+                    style={{ fontSize: '12.5px' }}
+                  >
+                    Quên mật khẩu?
+                  </Link>
                 </div>
-
-                <div className="mb-3">
-                  <div className="d-flex justify-content-between align-items-center mb-1">
-                    <label className="form-label small fw-semibold text-secondary mb-0">
-                      Mật khẩu
-                    </label>
-                    <Link
-                      href="/auth/forgot-password"
-                      className="small text-secondary text-decoration-none"
-                      style={{ fontSize: '12px' }}
-                    >
-                      Quên mật khẩu?
-                    </Link>
-                  </div>
+                <div className="input-group">
                   <input
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    type="password"
+                    type={showPassword ? 'text' : 'password'}
                     autoComplete="current-password"
-                    className="form-control form-control-sm rounded-1"
+                    className="form-control rounded-start-1 border-end-0"
+                    style={{ fontSize: '14px', padding: '0.5rem 0.75rem' }}
                     placeholder="Nhập mật khẩu..."
                   />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword((prev) => !prev)}
+                    aria-label={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    title={showPassword ? 'Ẩn mật khẩu' : 'Hiển thị mật khẩu'}
+                    className="btn btn-outline-secondary rounded-end-1 border-start-0 d-flex align-items-center justify-content-center bg-white text-secondary"
+                    style={{ borderColor: '#dee2e6', width: '42px' }}
+                  >
+                    {showPassword ? (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M17.94 17.94A10.07 10.07 0 0 1 12 20c-7 0-11-8-11-8a18.45 18.45 0 0 1 5.06-5.94" />
+                        <path d="M9.9 4.24A9.12 9.12 0 0 1 12 4c7 0 11 8 11 8a18.5 18.5 0 0 1-2.16 3.19" />
+                        <path d="M14.12 14.12a3 3 0 1 1-4.24-4.24" />
+                        <line x1="1" y1="1" x2="23" y2="23" />
+                      </svg>
+                    ) : (
+                      <svg
+                        xmlns="http://www.w3.org/2000/svg"
+                        width="16"
+                        height="16"
+                        viewBox="0 0 24 24"
+                        fill="none"
+                        stroke="currentColor"
+                        strokeWidth="2"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        aria-hidden="true"
+                      >
+                        <path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z" />
+                        <circle cx="12" cy="12" r="3" />
+                      </svg>
+                    )}
+                  </button>
+                </div>
+              </div>
+
+              {errors}
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="btn btn-dark w-100 fw-semibold rounded-1 py-2 mt-2"
+                style={{ fontSize: '14px' }}
+              >
+                {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
+              </button>
+            </form>
+
+            {googleEnabled && (
+              <>
+                <div className="d-flex align-items-center my-3">
+                  <hr className="flex-grow-1 m-0" />
+                  <span className="px-3 text-secondary" style={{ fontSize: '12px' }}>
+                    hoặc
+                  </span>
+                  <hr className="flex-grow-1 m-0" />
                 </div>
 
-                {errors}
-
-                <button
-                  type="submit"
-                  disabled={loading}
-                  className="btn btn-dark btn-sm w-100 fw-semibold rounded-1 py-2 mt-2"
+                <a
+                  href="/api/users/auth/google"
+                  className="btn btn-outline-dark w-100 fw-semibold rounded-1 py-2 d-flex align-items-center justify-content-center gap-2"
+                  style={{ fontSize: '14px' }}
                 >
-                  {loading ? 'Đang xác thực...' : 'Đăng Nhập'}
-                </button>
-              </form>
-
-              {googleEnabled && (
-                <>
-                  <div className="d-flex align-items-center my-3">
-                    <hr className="flex-grow-1 m-0" />
-                    <span className="px-2 text-secondary" style={{ fontSize: '11.5px' }}>
-                      hoặc
-                    </span>
-                    <hr className="flex-grow-1 m-0" />
-                  </div>
-
-                  <a
-                    href="/api/users/auth/google"
-                    className="btn btn-outline-dark btn-sm w-100 fw-semibold rounded-1 py-2"
-                  >
-                    Đăng nhập bằng Google
-                  </a>
-                  <div className="text-secondary text-center mt-2" style={{ fontSize: '11px' }}>
-                    Dành cho tài khoản đã được nhà trường cấp email trong hệ thống.
-                  </div>
-                </>
-              )}
-            </div>
+                  Đăng nhập bằng Google
+                </a>
+                <div className="text-secondary text-center mt-2" style={{ fontSize: '11.5px' }}>
+                  Dành cho tài khoản đã được nhà trường cấp email trong hệ thống.
+                </div>
+              </>
+            )}
           </div>
         </div>
       </div>

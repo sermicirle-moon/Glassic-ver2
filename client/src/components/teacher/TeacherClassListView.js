@@ -90,6 +90,14 @@ const TeacherClassListView = () => {
   // CHẾ ĐỘ 2: CHI TIẾT DANH SÁCH HỌC SINH CỦA LỚP
   if (selectedClass) {
     const enrollments = selectedClass.enrollments || [];
+    const activeCount = enrollments.filter((item) => item.status === 'ACTIVE').length;
+    const completedCount = enrollments.filter((item) => item.status === 'COMPLETED').length;
+    const historyCount = enrollments.filter(
+      (item) => item.status === 'TRANSFERRED' || item.status === 'DROPPED'
+    ).length;
+    const displayCount =
+      selectedClass.status === 'COMPLETED' ? completedCount : activeCount;
+
     const filteredEnrollments = enrollments.filter((item) => {
       const st = item.student || {};
       const keyword = studentSearch.toLowerCase().trim();
@@ -113,7 +121,10 @@ const TeacherClassListView = () => {
               </span>
             </div>
             <div className="text-secondary" style={{ fontSize: '13px' }}>
-              Khối: {selectedClass.grade || '—'} · Sĩ số: {enrollments.length}/{selectedClass.maxStudents} học sinh · Thời gian: {formatDate(selectedClass.startDate)} – {formatDate(selectedClass.endDate)}
+              Khối: {selectedClass.grade || '—'} · Sĩ số:{' '}
+              {displayCount}/{selectedClass.maxStudents} học sinh
+              {historyCount > 0 ? ` (Đã chuyển/nghỉ: ${historyCount})` : ''} · Thời gian:{' '}
+              {formatDate(selectedClass.startDate)} – {formatDate(selectedClass.endDate)}
             </div>
           </div>
 

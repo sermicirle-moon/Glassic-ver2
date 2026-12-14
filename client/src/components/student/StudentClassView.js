@@ -14,7 +14,9 @@ const StudentClassView = ({ activeClass, currentStudentId }) => {
       }
       try {
         setLoading(true);
-        const res = await axios.get(`/api/users/classes/${activeClass.classId}/students`);
+        const res = await axios.get(
+          `/api/users/classes/${activeClass.classId}/students?status=ACTIVE`
+        );
         setStudents(res.data || []);
       } catch (err) {
         console.error('Lỗi khi tải danh sách bạn học:', err);

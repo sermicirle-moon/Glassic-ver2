@@ -21,7 +21,15 @@ router.put("/api/users/classes/:classId", [
 
     const existing = await prisma.class.findUnique({
         where: { classId },
-        include: { _count: { select: { enrollments: true } } }
+        include: {
+            _count: {
+                select: {
+                    enrollments: {
+                        where: { status: EnrollmentStatus.ACTIVE }
+                    }
+                }
+            }
+        }
     });
     if (!existing) {
         throw new NotFoundError();

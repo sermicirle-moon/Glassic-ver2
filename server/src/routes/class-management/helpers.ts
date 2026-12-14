@@ -1,28 +1,56 @@
 import type { Request } from "express";
 import { body } from "express-validator";
 import { BadRequestError } from "@xen-tickets/common";
-import { ClassStatus } from "@prisma/client";
+import { ClassStatus, EnrollmentStatus } from "@prisma/client";
 import { prisma } from "../../service/prisma.js";
 
 export const GRADES = ["Khối 10", "Khối 11", "Khối 12"];
 
-// Kèm thông tin GVCN và đếm sĩ số hiện tại qua Student_Class
+// Kèm thông tin GVCN và lấy status của các enrollment để tính sĩ số chính xác theo từng trạng thái
 export const classInclude = {
     homeroomTeacher: { select: { teacherId: true, teacherName: true } },
-    _count: { select: { enrollments: true } }
+    enrollments: { select: { status: true } }
 } as const;
 
 export const toClassDto = (c: any) => {
-    const { _count, ...rest } = c;
+    const { enrollments = [], _count, ...rest } = c;
+    const statusCode: ClassStatus = rest.status;
+
     const statusMap: Record<string, string> = {
         ACTIVE: "Hoạt động",
         ARCHIVED: "Tạm ngưng",
         COMPLETED: "Đã hoàn thành"
     };
+
+    let activeStudents = 0;
+    let completedStudents = 0;
+    let historyCount = 0;
+
+    if (Array.isArray(enrollments) && enrollments.length > 0) {
+        for (const e of enrollments) {
+            if (e.status === EnrollmentStatus.ACTIVE) activeStudents += 1;
+            else if (e.status === EnrollmentStatus.COMPLETED) completedStudents += 1;
+            else if (e.status === EnrollmentStatus.TRANSFERRED || e.status === EnrollmentStatus.DROPPED) {
+                historyCount += 1;
+            }
+        }
+    } else if (typeof _count?.enrollments === "number") {
+        activeStudents = _count.enrollments;
+    }
+
+    // Lớp đang hoạt động/tạm ngưng chỉ tính học sinh ACTIVE (chuyển lớp/thôi học sẽ tụt sĩ số ngay).
+    // Lớp đã hoàn thành tính theo số học sinh hoàn thành khóa học (COMPLETED).
+    const totalStudents =
+        statusCode === ClassStatus.COMPLETED ? completedStudents : activeStudents;
+
     return {
         ...rest,
-        status: statusMap[rest.status] || rest.status,
-        totalStudents: _count?.enrollments ?? 0
+        statusCode,
+        status: statusMap[statusCode] || statusCode,
+        activeStudents,
+        completedStudents,
+        historyCount,
+        totalStudents
     };
 };
 
@@ -73,4 +101,3 @@ export const classValidators = [
         .isInt({ min: 1, max: 100 })
         .withMessage("Sĩ số tối đa phải là số nguyên từ 1 đến 100")
 ];
-

@@ -18,6 +18,13 @@ const formatTimeRange = (startIso, endIso) => {
   return `${pad(start.getHours())}:${pad(start.getMinutes())} - ${pad(end.getHours())}:${pad(end.getMinutes())}`;
 };
 
+const getAuthMethodLabel = (account) => {
+  if (!account) return '—';
+  if (account.hasPassword === false) return 'Chỉ Google Auth';
+  if (account.googleLinked) return 'Mật khẩu + Google';
+  return account.email ? 'Mật khẩu / Google' : 'Mật khẩu';
+};
+
 const TeacherDetailPage = ({ currentUser }) => {
   const router = useRouter();
   const { teacherId, created, updated } = router.query;
@@ -26,14 +33,6 @@ const TeacherDetailPage = ({ currentUser }) => {
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState(null);
   const [notice, setNotice] = useState(null);
-
-  // State riêng cho khối Đặt lại mật khẩu độc lập
-  const [showResetBox, setShowResetBox] = useState(false);
-  const [newPassword, setNewPassword] = useState('');
-  const [confirmPassword, setConfirmPassword] = useState('');
-  const [resetting, setResetting] = useState(false);
-  const [resetError, setResetError] = useState(null);
-
   const [deleting, setDeleting] = useState(false);
 
   const fetchTeacherDetail = useCallback(async () => {
@@ -91,43 +90,6 @@ const TeacherDetailPage = ({ currentUser }) => {
     );
   }
 
-  const handleResetPassword = async (e) => {
-    e.preventDefault();
-    setResetError(null);
-
-    if (newPassword.trim().length < 6) {
-      setResetError('Mật khẩu mới phải có ít nhất 6 ký tự.');
-      return;
-    }
-    if (newPassword !== confirmPassword) {
-      setResetError('Mật khẩu xác nhận không khớp.');
-      return;
-    }
-
-    setResetting(true);
-    try {
-      const { data } = await axios.put(
-        `/api/users/teachers/${encodeURIComponent(teacher.teacherId)}/reset-password`,
-        { newPassword }
-      );
-      setNotice({
-        type: 'success',
-        text: data?.message || 'Đã đặt lại mật khẩu thành công.'
-      });
-      setNewPassword('');
-      setConfirmPassword('');
-      setShowResetBox(false);
-    } catch (err) {
-      setResetError(
-        err.response?.data?.errors?.[0]?.message ||
-          err.response?.data?.message ||
-          'Không thể đặt lại mật khẩu.'
-      );
-    } finally {
-      setResetting(false);
-    }
-  };
-
   const handleDelete = async () => {
     if (!teacher) return;
     const confirmed = window.confirm(
@@ -184,16 +146,6 @@ const TeacherDetailPage = ({ currentUser }) => {
           </Link>
           {teacher && (
             <>
-              <button
-                type="button"
-                onClick={() => {
-                  setShowResetBox((prev) => !prev);
-                  setResetError(null);
-                }}
-                className="btn btn-outline-dark btn-sm rounded-1 px-3"
-              >
-                {showResetBox ? 'Đóng đặt lại mật khẩu' : 'Đặt lại mật khẩu'}
-              </button>
               <Link
                 href={`/admin/teachers/${encodedId}/edit`}
                 className="btn btn-dark btn-sm rounded-1 px-3 fw-semibold"
@@ -245,86 +197,6 @@ const TeacherDetailPage = ({ currentUser }) => {
         </div>
       ) : teacher ? (
         <div className="d-flex flex-column gap-4">
-          {/* Khối độc lập: Đặt lại mật khẩu */}
-          {showResetBox && (
-            <div className="card border border-dark rounded-1 bg-white">
-              <div className="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
-                <span className="fw-bold text-dark small text-uppercase" style={{ letterSpacing: '0.4px' }}>
-                  Đặt Lại Mật Khẩu Tài Khoản ({teacher.userId})
-                </span>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setShowResetBox(false);
-                    setResetError(null);
-                    setNewPassword('');
-                    setConfirmPassword('');
-                  }}
-                  className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2"
-                  style={{ fontSize: '12px' }}
-                >
-                  Đóng
-                </button>
-              </div>
-              <form onSubmit={handleResetPassword} className="card-body p-3">
-                <p className="small text-secondary mb-3">
-                  Mật khẩu mới sẽ có hiệu lực ngay lập tức đối với tài khoản{' '}
-                  <strong className="text-dark">{teacher.username}</strong> (Mã đăng nhập:{' '}
-                  <code className="text-dark bg-light px-1 border rounded-1">{teacher.teacherId}</code> hoặc{' '}
-                  <code className="text-dark bg-light px-1 border rounded-1">{teacher.userId}</code>).
-                </p>
-
-                {resetError && (
-                  <div className="alert alert-danger rounded-1 border py-2 px-3 small mb-3">
-                    {resetError}
-                  </div>
-                )}
-
-                <div className="row g-3 align-items-end">
-                  <div className="col-md-5">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Mật khẩu mới <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      required
-                      minLength={6}
-                      type="password"
-                      autoComplete="new-password"
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      placeholder="Tối thiểu 6 ký tự"
-                      className="form-control form-control-sm rounded-1"
-                    />
-                  </div>
-                  <div className="col-md-5">
-                    <label className="form-label small fw-semibold text-secondary mb-1">
-                      Xác nhận mật khẩu mới <span className="text-danger">*</span>
-                    </label>
-                    <input
-                      required
-                      minLength={6}
-                      type="password"
-                      autoComplete="new-password"
-                      value={confirmPassword}
-                      onChange={(e) => setConfirmPassword(e.target.value)}
-                      placeholder="Nhập lại mật khẩu mới"
-                      className="form-control form-control-sm rounded-1"
-                    />
-                  </div>
-                  <div className="col-md-2">
-                    <button
-                      type="submit"
-                      disabled={resetting}
-                      className="btn btn-dark btn-sm rounded-1 w-100 fw-semibold"
-                    >
-                      {resetting ? 'Đang lưu...' : 'Xác nhận'}
-                    </button>
-                  </div>
-                </div>
-              </form>
-            </div>
-          )}
-
           {/* Khối 1: Thông tin hồ sơ cá nhân & Tài khoản */}
           <div className="row g-3">
             <div className="col-lg-7">
@@ -379,28 +251,25 @@ const TeacherDetailPage = ({ currentUser }) => {
                 <div className="card-body p-3">
                   <div className="d-flex flex-column gap-3 small">
                     <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
-                      <span className="text-secondary">Mã tài khoản (UserID)</span>
-                      <code className="text-dark bg-light px-2 py-1 border rounded-1">
-                        {teacher.userId}
-                      </code>
-                    </div>
-                    <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
                       <span className="text-secondary">Tên đăng nhập</span>
                       <span className="fw-semibold text-dark font-monospace">{teacher.username}</span>
                     </div>
                     <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
-                      <span className="text-secondary">Vai trò</span>
+                      <span className="text-secondary">Phương thức đăng nhập</span>
                       <span className="badge text-bg-light border text-dark rounded-1 fw-normal">
-                        {teacher.role}
+                        {getAuthMethodLabel(teacher)}
                       </span>
                     </div>
                     <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
                       <span className="text-secondary">Ngày khởi tạo</span>
                       <span className="text-dark">{formatDateVN(teacher.createdAt)}</span>
                     </div>
-                    <div className="d-flex justify-content-between align-items-center">
+                    <div className="d-flex justify-content-between align-items-center border-bottom pb-2">
                       <span className="text-secondary">Số bài đăng / tài liệu đã tạo</span>
                       <span className="fw-semibold text-dark">{teacher.postCount || 0}</span>
+                    </div>
+                    <div className="p-2 border rounded-1 bg-light text-secondary" style={{ fontSize: '12px' }}>
+                      Để đảm bảo quyền riêng tư, quản trị viên không thể trực tiếp đổi mật khẩu. Giáo viên tự khôi phục hoặc tạo mật khẩu mới qua mục <strong>Quên mật khẩu?</strong> tại màn hình Đăng nhập.
                     </div>
                   </div>
                 </div>

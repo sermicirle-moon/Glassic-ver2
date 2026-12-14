@@ -23,18 +23,29 @@ router.get('/api/users/teachers/me/classes', requireTeacher, async (req: Request
       homeroomTeacherId: teacher.teacherId,
     },
     include: {
-      _count: {
-        select: {
-          enrollments: {
-            where: { status: 'ACTIVE' },
-          },
-        },
+      enrollments: {
+        select: { status: true },
       },
     },
     orderBy: { classId: 'asc' },
   });
 
-  res.send(classes);
+  const formatted = classes.map(({ enrollments, ...cls }) => {
+    const activeStudents = enrollments.filter((e) => e.status === 'ACTIVE').length;
+    const completedStudents = enrollments.filter((e) => e.status === 'COMPLETED').length;
+    const displayCount = cls.status === 'COMPLETED' ? completedStudents : activeStudents;
+
+    return {
+      ...cls,
+      activeStudents,
+      completedStudents,
+      _count: {
+        enrollments: displayCount,
+      },
+    };
+  });
+
+  res.send(formatted);
 });
 
 // 2. Lấy chi tiết 1 lớp kèm danh sách học sinh của lớp đó

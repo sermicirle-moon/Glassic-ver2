@@ -213,7 +213,10 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
             Học sinh lớp {classInfo.classId} - {classInfo.className}
           </div>
           <small className="text-secondary">
-            Đang học: {activeCount} / {classInfo.maxStudents} | Tổng danh sách: {students.length}
+            {classInfo.status === 'Đã hoàn thành'
+              ? `Hoàn thành: ${completedCount} / ${classInfo.maxStudents}`
+              : `Đang học: ${activeCount} / ${classInfo.maxStudents}`}
+            {historyCount > 0 && ` | Đã chuyển/nghỉ: ${historyCount}`}
             {(classInfo.startDate || classInfo.endDate) && (
               <span className="ms-2">
                 (Thời gian: {classInfo.startDate ? new Date(classInfo.startDate).toLocaleDateString('vi-VN') : '...'} →{' '}

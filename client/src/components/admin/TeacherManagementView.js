@@ -190,7 +190,6 @@ const TeacherManagementView = () => {
                 <th className="py-2 ps-3">MÃ GV</th>
                 <th className="py-2">HỌ VÀ TÊN</th>
                 <th className="py-2">LIÊN HỆ</th>
-                <th className="py-2">LỚP PHỤ TRÁCH</th>
                 <th className="py-2">GIỚI TÍNH / NGÀY SINH</th>
                 <th className="py-2">USERID</th>
                 <th className="py-2 text-end pe-3">THAO TÁC</th>
@@ -199,21 +198,18 @@ const TeacherManagementView = () => {
             <tbody>
               {loading ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-4 text-muted">
+                  <td colSpan="6" className="text-center py-4 text-muted">
                     Đang tải danh sách...
                   </td>
                 </tr>
               ) : filteredTeachers.length === 0 ? (
                 <tr>
-                  <td colSpan="7" className="text-center py-4 text-muted">
+                  <td colSpan="6" className="text-center py-4 text-muted">
                     Không tìm thấy dữ liệu giáo viên phù hợp.
                   </td>
                 </tr>
               ) : (
                 filteredTeachers.map((t) => {
-                  const activeClasses = (t.homeroomClasses || []).filter(
-                    (c) => c.statusCode === 'ACTIVE'
-                  );
                   const encodedId = encodeURIComponent(t.teacherId);
 
                   return (
@@ -239,24 +235,6 @@ const TeacherManagementView = () => {
                         <div className="text-secondary small" style={{ fontSize: '12px' }}>
                           {t.phoneNumber}
                         </div>
-                      </td>
-                      <td>
-                        {activeClasses.length > 0 ? (
-                          <div className="d-flex flex-wrap gap-1">
-                            {activeClasses.map((c) => (
-                              <span
-                                key={c.classId}
-                                className="badge text-bg-light border text-dark rounded-1 fw-normal"
-                                style={{ fontSize: '11.5px' }}
-                                title={`${c.className} (${c.grade}) - ${c.activeStudents}/${c.maxStudents} HS`}
-                              >
-                                {c.className}
-                              </span>
-                            ))}
-                          </div>
-                        ) : (
-                          <span className="text-secondary small">Chưa phân công</span>
-                        )}
                       </td>
                       <td>
                         <div className="text-dark">{t.gender}</div>

@@ -1,15 +1,19 @@
 import React, { useState, useEffect } from 'react';
+import Link from 'next/link';
+import { useRouter } from 'next/router';
 import axios from 'axios';
 import useRequest from '../../hooks/use-request';
 import { suggestUsernameFromEmail } from '../../utils/username-helper';
 
 const StudentManagementView = () => {
+  const router = useRouter();
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
   const [showAddForm, setShowAddForm] = useState(false);
   const [authMode, setAuthMode] = useState('PASSWORD');
   const [usernameTouched, setUsernameTouched] = useState(false);
+  const [notice, setNotice] = useState(null);
 
   const [formData, setFormData] = useState({
     username: '',
@@ -38,6 +42,15 @@ const StudentManagementView = () => {
   useEffect(() => {
     fetchStudents();
   }, []);
+
+  useEffect(() => {
+    if (router.query?.deleted) {
+      setNotice({
+        type: 'success',
+        text: `Đã xóa hồ sơ học sinh [${router.query.deleted}] thành công.`
+      });
+    }
+  }, [router.query?.deleted]);
 
   const payload = {
     ...formData,
@@ -111,13 +124,19 @@ const StudentManagementView = () => {
     if (!window.confirm(`Bạn có chắc chắn muốn xóa học sinh ${studentId}?`)) {
       return;
     }
+    setNotice(null);
     try {
-      await axios.delete(`/api/users/students/${studentId}`);
-      alert('Đã xóa học sinh thành công!');
+      const { data } = await axios.delete(`/api/users/students/${encodeURIComponent(studentId)}`);
+      setNotice({
+        type: 'success',
+        text: data?.message || `Đã xóa học sinh ${studentId} thành công.`
+      });
       fetchStudents();
     } catch (err) {
-      alert('Lỗi khi xóa: ' + (err.response?.data?.errors?.[0]?.message || 'Lỗi hệ thống'));
-      console.error('Lỗi chi tiết:', err);
+      setNotice({
+        type: 'danger',
+        text: err.response?.data?.errors?.[0]?.message || 'Không thể xóa học sinh này.'
+      });
     }
   };
 
@@ -144,6 +163,22 @@ const StudentManagementView = () => {
           </button>
         </div>
       </div>
+
+      {/* Inline Notice */}
+      {notice && (
+        <div
+          className={`alert alert-${notice.type} rounded-1 border py-2 px-3 small mb-0 d-flex justify-content-between align-items-center`}
+          role="alert"
+        >
+          <span>{notice.text}</span>
+          <button
+            type="button"
+            className="btn-close btn-close-sm"
+            aria-label="Đóng"
+            onClick={() => setNotice(null)}
+          />
+        </div>
+      )}
 
       {/* Form thêm mới học sinh */}
       {showAddForm && (
@@ -360,9 +395,20 @@ const StudentManagementView = () => {
                   <td className="text-secondary">{s.dateOfBirth}</td>
                   <td className="text-end pe-3">
                     <div className="d-flex gap-1 justify-content-end">
-                      <button className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2" style={{ fontSize: '12px' }}>
+                      <Link
+                        href={`/admin/students/${encodeURIComponent(s.studentId)}`}
+                        className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2"
+                        style={{ fontSize: '12px' }}
+                      >
                         Chi tiết
-                      </button>
+                      </Link>
+                      <Link
+                        href={`/admin/students/${encodeURIComponent(s.studentId)}/edit`}
+                        className="btn btn-outline-dark btn-sm rounded-1 py-0 px-2"
+                        style={{ fontSize: '12px' }}
+                      >
+                        Sửa
+                      </Link>
                       <button
                         onClick={() => handleDeleteClick(s.studentId)}
                         className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2"

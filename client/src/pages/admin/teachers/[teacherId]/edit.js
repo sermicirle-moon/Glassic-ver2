@@ -176,20 +176,14 @@ const EditTeacherPage = ({ currentUser }) => {
 
           {/* Thông tin định danh cố định */}
           <div className="card border rounded-1 bg-white">
-            <div className="px-3 py-2 border-bottom bg-light d-flex justify-content-between align-items-center">
+            <div className="px-3 py-2 border-bottom bg-light">
               <span className="fw-semibold text-dark small text-uppercase" style={{ letterSpacing: '0.4px' }}>
                 Thông tin định danh (Chỉ đọc)
               </span>
-              <Link
-                href={`/admin/teachers/${encodedId}`}
-                className="small text-secondary text-decoration-none"
-              >
-                Cần đặt lại mật khẩu? Thực hiện tại trang Chi tiết →
-              </Link>
             </div>
             <div className="card-body p-3">
               <div className="row g-3">
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label className="form-label small text-secondary mb-1">Mã Giáo viên</label>
                   <input
                     disabled
@@ -197,19 +191,11 @@ const EditTeacherPage = ({ currentUser }) => {
                     className="form-control form-control-sm rounded-1 font-monospace bg-light"
                   />
                 </div>
-                <div className="col-md-4">
+                <div className="col-md-6">
                   <label className="form-label small text-secondary mb-1">Tên đăng nhập</label>
                   <input
                     disabled
                     value={accountMeta.username}
-                    className="form-control form-control-sm rounded-1 font-monospace bg-light"
-                  />
-                </div>
-                <div className="col-md-4">
-                  <label className="form-label small text-secondary mb-1">Mã tài khoản (UserID)</label>
-                  <input
-                    disabled
-                    value={accountMeta.userId}
                     className="form-control form-control-sm rounded-1 font-monospace bg-light"
                   />
                 </div>
@@ -251,6 +237,9 @@ const EditTeacherPage = ({ currentUser }) => {
                     onChange={handleChange}
                     className="form-control form-control-sm rounded-1"
                   />
+                  <div className="text-secondary mt-1" style={{ fontSize: '11.5px' }}>
+                    Nếu đổi sang email mới, liên kết Google cũ sẽ tự động được gỡ bỏ để bảo mật.
+                  </div>
                 </div>
 
                 <div className="col-md-4">
