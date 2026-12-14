@@ -4,6 +4,7 @@ import { body } from "express-validator";
 import { validateRequest, NotFoundError, BadRequestError } from "@xen-tickets/common";
 import { EnrollmentStatus } from "@prisma/client";
 import { prisma } from "../../service/prisma.js";
+import { UserService } from "../../service/user-service.js";
 import { requireStudent } from "../../middlewares/require-student.js";
 
 const router = express.Router();
@@ -127,24 +128,33 @@ router.put(
             throw new NotFoundError();
         }
 
-        if (email && email !== student.email) {
-            const existingEmail = await prisma.student.findFirst({
-                where: { email, NOT: { studentId: student.studentId } }
-            });
-            if (existingEmail) {
-                throw new BadRequestError("Email này đã được sử dụng bởi học sinh khác");
-            }
+        let nextEmail: string | undefined;
+        let emailChanged = false;
+        if (email !== undefined) {
+            const cleanEmail = await UserService.assertUniqueEmail(String(email), student.userId);
+            const prevEmail = UserService.normalizeEmail(student.email);
+            emailChanged = prevEmail !== cleanEmail;
+            nextEmail = cleanEmail;
         }
 
         const updateData: { email?: string; phoneNumber?: string; address?: string } = {};
-        if (email !== undefined) updateData.email = email;
+        if (nextEmail !== undefined) updateData.email = nextEmail;
         if (phoneNumber !== undefined) updateData.phoneNumber = phoneNumber;
         if (address !== undefined) updateData.address = address;
 
-        const updatedStudent = await prisma.student.update({
-            where: { studentId: student.studentId },
-            data: updateData
-        });
+        const [, updatedStudent] = await prisma.$transaction([
+            prisma.user.update({
+                where: { userId: student.userId },
+                data: {
+                    ...(nextEmail !== undefined ? { email: nextEmail } : {}),
+                    ...(emailChanged ? { googleId: null } : {})
+                }
+            }),
+            prisma.student.update({
+                where: { studentId: student.studentId },
+                data: updateData
+            })
+        ]);
 
         res.send(updatedStudent);
     }

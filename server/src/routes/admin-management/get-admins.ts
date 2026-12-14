@@ -16,6 +16,8 @@ router.get("/api/users/admins", requireSuperAdmin, async (_req: Request, res: Re
             userId: true,
             username: true,
             email: true,
+            password: true,
+            googleId: true,
             role: true,
             createdAt: true
         },
@@ -25,7 +27,14 @@ router.get("/api/users/admins", requireSuperAdmin, async (_req: Request, res: Re
         ]
     });
 
-    res.send(admins);
+    // Không bao giờ trả hash password về client; chỉ trả cờ boolean trạng thái xác thực
+    const sanitized = admins.map(({ password, googleId, ...rest }) => ({
+        ...rest,
+        hasPassword: Boolean(password),
+        googleLinked: Boolean(googleId)
+    }));
+
+    res.send(sanitized);
 });
 
 export { router as getAdminsRouter };

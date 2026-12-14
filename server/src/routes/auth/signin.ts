@@ -3,8 +3,8 @@ import { body } from "express-validator";
 import type { Request, Response } from "express";
 import jwt from "jsonwebtoken";
 import { validateRequest, BadRequestError } from "@xen-tickets/common";
-import { prisma } from "../../service/prisma.js";
 import { Password } from "../../service/password.js";
+import { UserService } from "../../service/user-service.js";
 import { isAdminRole } from "../../middlewares/require-super-admin.js";
 
 const router = express.Router();
@@ -12,52 +12,52 @@ const router = express.Router();
 router.post(
   "/api/users/signin",
   [
-    body("id")
-      .trim()
-      .notEmpty()
-      .withMessage("Mã ID đăng nhập không được để trống"),
     body("password")
       .trim()
       .notEmpty()
-      .withMessage("Mật khẩu không được để trống"),
-    body("role")
-      .trim()
-      .notEmpty()
-      .withMessage("Vai trò (role: ADMIN, TEACHER, STUDENT) không được để trống")
+      .withMessage("Mật khẩu không được để trống")
   ],
   validateRequest,
   async (req: Request, res: Response) => {
-    const { id, password, role } = req.body;
-    const loginId = id.toString().trim();
-    const loginRole = role.toString().trim().toUpperCase();
+    const rawIdentifier =
+      typeof req.body.identifier === "string" && req.body.identifier.trim()
+        ? req.body.identifier.trim()
+        : typeof req.body.id === "string"
+        ? req.body.id.trim()
+        : "";
 
-    const existingUser = await prisma.user.findFirst({
-      where: {
-        OR: [
-          { userId: loginId },
-          { teacher: { teacherId: loginId } },
-          { student: { studentId: loginId } }
-        ]
-      },
-      include: {
-        teacher: true,
-        student: true
+    if (!rawIdentifier) {
+      throw new BadRequestError("Tên đăng nhập hoặc email không được để trống");
+    }
+
+    const password = String(req.body.password).trim();
+    const rawRole = typeof req.body.role === "string" ? req.body.role.trim().toUpperCase() : "";
+
+    const existingUser = await UserService.findUserByIdentifier(rawIdentifier);
+
+    if (!existingUser) {
+      throw new BadRequestError("Tên đăng nhập, email hoặc mật khẩu không chính xác");
+    }
+
+    // Tương thích ngược: chỉ kiểm tra role nếu client cũ chủ động truyền lên
+    if (rawRole) {
+      const existingRole = existingUser.role.toUpperCase();
+      const roleMatches =
+        rawRole === "ADMIN" ? isAdminRole(existingRole) : existingRole === rawRole;
+      if (!roleMatches) {
+        throw new BadRequestError("Tên đăng nhập, email hoặc mật khẩu không chính xác");
       }
-    });
+    }
 
-    const existingRole = existingUser?.role.toUpperCase();
-    const roleMatches =
-      loginRole === "ADMIN"
-        ? isAdminRole(existingRole)
-        : existingRole === loginRole;
-
-    if (!existingUser || !roleMatches) {
-      throw new BadRequestError("Mã ID, mật khẩu hoặc vai trò không chính xác");
+    if (!existingUser.password) {
+      throw new BadRequestError(
+        "Tài khoản này chỉ sử dụng đăng nhập bằng Google và chưa có mật khẩu. Vui lòng chọn 'Đăng nhập bằng Google' hoặc bấm 'Quên mật khẩu' để thiết lập mật khẩu."
+      );
     }
 
     const passwordsMatch = await Password.compare(existingUser.password, password);
     if (!passwordsMatch) {
-      throw new BadRequestError("Mã ID, mật khẩu hoặc vai trò không chính xác");
+      throw new BadRequestError("Tên đăng nhập, email hoặc mật khẩu không chính xác");
     }
 
     const userJwt = jwt.sign(

@@ -7,7 +7,8 @@ import { Role } from "@prisma/client";
 import { validateRequest, BadRequestError } from "@xen-tickets/common";
 import { prisma } from "../../service/prisma.js";
 import { Password } from "../../service/password.js";
-import { UserService } from "../../service/user-service.js";
+import { UserService, USERNAME_REGEX, USERNAME_ERROR_MSG } from "../../service/user-service.js";
+import { GoogleOAuthService } from "../../service/google-oauth.js";
 
 const router = express.Router();
 
@@ -28,7 +29,8 @@ router.get("/api/users/setup-status", async (_req: Request, res: Response) => {
 
     res.status(200).send({
         requiresSetup: adminCount === 0,
-        requiresSetupKey: Boolean(process.env.ADMIN_SETUP_KEY?.trim())
+        requiresSetupKey: Boolean(process.env.ADMIN_SETUP_KEY?.trim()),
+        googleEnabled: GoogleOAuthService.isConfigured()
     });
 });
 
@@ -37,9 +39,9 @@ router.post("/api/users/signup", [
     body("username")
         .trim()
         .notEmpty()
-        .withMessage("Tên tài khoản không được để trống")
-        .isLength({ min: 3, max: 30 })
-        .withMessage("Tên tài khoản phải có độ dài từ 3 đến 30 ký tự"),
+        .withMessage("Tên đăng nhập không được để trống")
+        .matches(USERNAME_REGEX)
+        .withMessage(USERNAME_ERROR_MSG),
     body("password")
         .trim()
         .notEmpty()
@@ -52,7 +54,7 @@ router.post("/api/users/signup", [
         .isEmail()
         .withMessage("Email không hợp lệ")
 ], validateRequest, async (req: Request, res: Response) => {
-    const { username, password, email, setupKey, userId: customUserId } = req.body;
+    const { username, password, email, setupKey } = req.body;
 
     // 1. Khóa hoàn toàn cổng đăng ký công khai nếu hệ thống đã có ít nhất 1 tài khoản quản trị
     const existingAdminCount = await prisma.user.count({
@@ -79,16 +81,12 @@ router.post("/api/users/signup", [
         }
     }
 
-    const cleanEmail = typeof email === "string" && email.trim() ? email.trim().toLowerCase() : null;
-    if (cleanEmail) {
-        const dupEmail = await prisma.user.findUnique({ where: { email: cleanEmail } });
-        if (dupEmail) {
-            throw new BadRequestError("Email này đã được sử dụng");
-        }
-    }
+    const cleanUsername = await UserService.assertUniqueUsername(username);
+    const normalizedEmail = UserService.normalizeEmail(email);
+    const cleanEmail = normalizedEmail ? await UserService.assertUniqueEmail(normalizedEmail) : null;
 
-    const userId = await UserService.getOrGenerateUserId(customUserId);
-    const hashedPassword = await Password.toHash(password);
+    const userId = await UserService.getOrGenerateUserId();
+    const hashedPassword = await Password.toHash(password.trim());
 
     const newUser = await prisma.$transaction(async (tx) => {
         const countInTx = await tx.user.count({
@@ -103,7 +101,7 @@ router.post("/api/users/signup", [
         return tx.user.create({
             data: {
                 userId,
-                username: username.trim(),
+                username: cleanUsername,
                 email: cleanEmail,
                 password: hashedPassword,
                 role: Role.SUPER_ADMIN
