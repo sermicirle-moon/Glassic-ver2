@@ -11,7 +11,7 @@ import { createTeacherRouter } from "./create-teacher.js";
 import { updateTeacherRouter } from "./update-teacher.js";
 import { resetTeacherPasswordRouter } from "./reset-teacher-password.js";
 import { deleteTeacherRouter } from "./delete-teacher.js";
-
+import { teacherExportRouter } from './teacher-export.js';
 const router = express.Router();
 
 // Đặt các route /me lên trên cùng trước các route có tham số :teacherId
@@ -29,5 +29,6 @@ router.use(createTeacherRouter);
 router.use(updateTeacherRouter);
 router.use(resetTeacherPasswordRouter);
 router.use(deleteTeacherRouter);
+router.use(teacherExportRouter);
 
 export { router as teacherManagementRouter };
