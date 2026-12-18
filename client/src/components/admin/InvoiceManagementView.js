@@ -10,6 +10,11 @@ import {
 
 const BANK_PREF_STORAGE_KEY = 'glassic_admin_bank_config';
 
+const getDefaultDueDate = () => {
+  const d = new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  return d.toISOString().slice(0, 10);
+};
+
 const formatDateShort = (dStr) => {
   if (!dStr) return '—';
   return new Date(dStr).toLocaleDateString('vi-VN', {
@@ -41,7 +46,7 @@ const InvoiceManagementView = () => {
     title: '',
     description: '',
     amount: '',
-    dueDate: '',
+    dueDate: getDefaultDueDate(),
     bankCode: 'MB',
     bankAccountNo: '',
     bankAccountName: '',
@@ -134,7 +139,7 @@ const InvoiceManagementView = () => {
         title: '',
         description: '',
         amount: '',
-        dueDate: '',
+        dueDate: getDefaultDueDate(),
       }));
       setMessage(`Đã tạo thành công ${created.length} hóa đơn kèm mã VietQR!`);
     } catch (err) {
@@ -158,6 +163,47 @@ const InvoiceManagementView = () => {
     } catch (err) {
       const msg = err.response?.data?.errors?.[0]?.message || 'Không thể cập nhật trạng thái hóa đơn.';
       setError(msg);
+    }
+  };
+
+  const handleExtendDueDate = async (inv) => {
+    const raw = window.prompt(
+      `Nhập số ngày muốn gia hạn thêm cho hóa đơn ${inv.invoiceCode} (${inv.student?.studentName}):`,
+      '7'
+    );
+    if (raw === null) return;
+    const days = Number(raw.trim());
+    if (!Number.isInteger(days) || days <= 0 || days > 365) {
+      setError('Số ngày gia hạn phải là số nguyên từ 1 đến 365.');
+      return;
+    }
+    try {
+      setError(null);
+      setMessage(null);
+      const res = await axios.patch(`/api/users/invoices/${inv.id}/due-date`, { extendDays: days });
+      setInvoices((prev) => prev.map((item) => (item.id === inv.id ? res.data : item)));
+      setMessage(`Đã gia hạn thêm ${days} ngày cho hóa đơn ${inv.invoiceCode}.`);
+    } catch (err) {
+      setError(err.response?.data?.errors?.[0]?.message || 'Không thể gia hạn hóa đơn.');
+    }
+  };
+
+  const handleDropStudent = async (inv) => {
+    const ok = window.confirm(
+      `Xác nhận cho nghỉ học (DROPPED) học sinh ${inv.student?.studentName} (${inv.studentId})` +
+        `${inv.class ? ` tại lớp ${inv.class.className}` : ''} do quá hạn học phí ${inv.overdueDays} ngày?`
+    );
+    if (!ok) return;
+    try {
+      setError(null);
+      setMessage(null);
+      const res = await axios.post(`/api/users/invoices/${inv.id}/drop-student`);
+      if (res.data?.invoice) {
+        setInvoices((prev) => prev.map((item) => (item.id === inv.id ? res.data.invoice : item)));
+      }
+      setMessage(res.data?.message || 'Đã đánh dấu học sinh nghỉ học.');
+    } catch (err) {
+      setError(err.response?.data?.errors?.[0]?.message || 'Không thể đánh dấu nghỉ học.');
     }
   };
 
@@ -373,7 +419,17 @@ const InvoiceManagementView = () => {
                         {formatVnd(inv.amount)}
                       </td>
                       <td className="text-center text-secondary">
-                        {formatDateShort(inv.dueDate)}
+                        <div>{formatDateShort(inv.dueDate)}</div>
+                        {inv.status === 'UNPAID' && (inv.overdueDays || 0) >= 1 && (
+                          <span
+                            className={`badge ${
+                              inv.overdueDays >= 3 ? 'text-bg-danger' : 'text-bg-warning'
+                            } mt-1`}
+                            style={{ fontSize: '10px' }}
+                          >
+                            Quá hạn {inv.overdueDays} ngày
+                          </span>
+                        )}
                       </td>
                       <td className="text-center">
                         <span className={`badge ${st.cls} rounded-1`}>{st.label}</span>
@@ -407,6 +463,30 @@ const InvoiceManagementView = () => {
                               Hoàn tác
                             </button>
                           )}
+                          {inv.status === 'UNPAID' && (
+                            <button
+                              type="button"
+                              onClick={() => handleExtendDueDate(inv)}
+                              className="btn btn-outline-secondary btn-sm rounded-1 py-0 px-2"
+                              style={{ fontSize: '11.5px' }}
+                            >
+                              Gia hạn
+                            </button>
+                          )}
+                          {inv.status === 'UNPAID' &&
+                            (inv.overdueDays || 0) >= 3 &&
+                            (inv.student?.enrollments || []).some(
+                              (e) => e.status === 'ACTIVE' && (!inv.classId || e.classId === inv.classId)
+                            ) && (
+                              <button
+                                type="button"
+                                onClick={() => handleDropStudent(inv)}
+                                className="btn btn-outline-danger btn-sm rounded-1 py-0 px-2"
+                                style={{ fontSize: '11.5px' }}
+                              >
+                                Cho nghỉ học
+                              </button>
+                            )}
                           <button
                             type="button"
                             onClick={() => handleDeleteInvoice(inv.id)}
@@ -552,13 +632,14 @@ const InvoiceManagementView = () => {
                         </div>
                         <div className="col-6">
                           <label className="form-label small fw-semibold text-secondary mb-1">
-                            Hạn thanh toán
+                            Hạn thanh toán *
                           </label>
                           <input
                             type="date"
                             className="form-control form-control-sm rounded-1"
                             value={form.dueDate}
                             onChange={(e) => setForm({ ...form, dueDate: e.target.value })}
+                            required
                           />
                         </div>
                       </div>

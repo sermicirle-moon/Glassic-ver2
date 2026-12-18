@@ -10,6 +10,7 @@ import StudentGradesView from './StudentGradesView';
 import StudentPostsView from './StudentPostsView';
 import StudentBillingView from './StudentBillingView';
 import StudentProfileView from './StudentProfileView';
+import { StudentOverdueModal } from '../common/OverdueInvoiceModals';
 
 const StudentDashboard = ({ currentUser }) => {
   const router = useRouter();
@@ -18,6 +19,8 @@ const StudentDashboard = ({ currentUser }) => {
   const [selectedClassId, setSelectedClassId] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
+  const [overdueInvoices, setOverdueInvoices] = useState([]);
+  const [showOverdueModal, setShowOverdueModal] = useState(false);
 
   const fetchStudentData = async () => {
     try {
@@ -39,6 +42,42 @@ const StudentDashboard = ({ currentUser }) => {
   useEffect(() => {
     fetchStudentData();
   }, []);
+
+  // Kiểm tra hóa đơn quá hạn >= 1 ngày ngay khi học sinh đăng nhập thành công
+  useEffect(() => {
+    const studentId = studentData?.student?.studentId;
+    if (!studentId) return;
+
+    const checkOverdue = async () => {
+      try {
+        const res = await axios.get('/api/users/students/me/invoices');
+        const overdue = (res.data || []).filter(
+          (inv) => inv.status === 'UNPAID' && (inv.overdueDays || 0) >= 1
+        );
+        setOverdueInvoices(overdue);
+        if (overdue.length > 0) {
+          const dismissKey = `glassic_student_overdue_dismissed_${studentId}`;
+          const alreadyDismissed =
+            typeof window !== 'undefined' && sessionStorage.getItem(dismissKey) === '1';
+          if (!alreadyDismissed) {
+            setShowOverdueModal(true);
+          }
+        }
+      } catch {
+        // ignore
+      }
+    };
+
+    checkOverdue();
+  }, [studentData?.student?.studentId]);
+
+  const handleCloseOverdueModal = () => {
+    setShowOverdueModal(false);
+    const studentId = studentData?.student?.studentId;
+    if (studentId && typeof window !== 'undefined') {
+      sessionStorage.setItem(`glassic_student_overdue_dismissed_${studentId}`, '1');
+    }
+  };
 
   useEffect(() => {
     if (router.query.tab) {
@@ -167,6 +206,17 @@ const StudentDashboard = ({ currentUser }) => {
           {renderActiveView()}
         </div>
       </div>
+
+      {showOverdueModal && overdueInvoices.length > 0 && (
+        <StudentOverdueModal
+          invoices={overdueInvoices}
+          onClose={handleCloseOverdueModal}
+          onGoToBilling={() => {
+            handleCloseOverdueModal();
+            handleTabChange('billing');
+          }}
+        />
+      )}
     </div>
   );
 };

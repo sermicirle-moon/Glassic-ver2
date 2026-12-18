@@ -261,7 +261,17 @@ const StudentBillingView = ({ student }) => {
                         {formatVnd(inv.amount)}
                       </td>
                       <td className="text-center text-secondary" style={{ fontSize: '12px' }}>
-                        {formatDateShort(inv.dueDate)}
+                        <div>{formatDateShort(inv.dueDate)}</div>
+                        {inv.status === 'UNPAID' && (inv.overdueDays || 0) >= 1 && (
+                          <span
+                            className={`badge ${
+                              inv.overdueDays >= 3 ? 'text-bg-danger' : 'text-bg-warning'
+                            } mt-1`}
+                            style={{ fontSize: '10px' }}
+                          >
+                            Quá hạn {inv.overdueDays} ngày
+                          </span>
+                        )}
                       </td>
                       <td className="text-center">
                         <span className={`badge ${st.cls} rounded-1`}>{st.label}</span>

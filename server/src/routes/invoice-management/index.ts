@@ -49,8 +49,34 @@ const buildVietQrUrl = (params: {
   return `https://img.vietqr.io/image/${bank}-${acc}-${template}.png?${query.toString()}`;
 };
 
+const computeOverdueInfo = (status: string, dueDate: Date | string | null | undefined) => {
+  if (status !== InvoiceStatus.UNPAID || !dueDate) {
+    return { overdueDays: 0, overdueLevel: 0 as 0 | 1 | 2 | 3 };
+  }
+  const due = new Date(dueDate);
+  if (Number.isNaN(due.getTime())) {
+    return { overdueDays: 0, overdueLevel: 0 as 0 | 1 | 2 | 3 };
+  }
+  // So sánh theo ngày dương lịch (UTC+7 Việt Nam) để tính chính xác số ngày quá hạn
+  const VN_OFFSET_MS = 7 * 60 * 60 * 1000;
+  const nowVn = new Date(Date.now() + VN_OFFSET_MS);
+  const dueVn = new Date(due.getTime() + VN_OFFSET_MS);
+  const todayDay = Math.floor(Date.UTC(nowVn.getUTCFullYear(), nowVn.getUTCMonth(), nowVn.getUTCDate()) / 86400000);
+  const dueDay = Math.floor(Date.UTC(dueVn.getUTCFullYear(), dueVn.getUTCMonth(), dueVn.getUTCDate()) / 86400000);
+  const overdueDays = Math.max(0, todayDay - dueDay);
+
+  let overdueLevel: 0 | 1 | 2 | 3 = 0;
+  if (overdueDays >= 3) overdueLevel = 3;
+  else if (overdueDays === 2) overdueLevel = 2;
+  else if (overdueDays === 1) overdueLevel = 1;
+
+  return { overdueDays, overdueLevel };
+};
+
 const enrichInvoice = <
   T extends {
+    status: string;
+    dueDate: Date | string | null;
     bankCode: string;
     bankAccountNo: string;
     bankAccountName: string;
@@ -59,16 +85,21 @@ const enrichInvoice = <
   },
 >(
   invoice: T
-) => ({
-  ...invoice,
-  qrUrl: buildVietQrUrl({
-    bankCode: invoice.bankCode,
-    bankAccountNo: invoice.bankAccountNo,
-    bankAccountName: invoice.bankAccountName,
-    amount: invoice.amount,
-    transferContent: invoice.transferContent,
-  }),
-});
+) => {
+  const { overdueDays, overdueLevel } = computeOverdueInfo(invoice.status, invoice.dueDate);
+  return {
+    ...invoice,
+    overdueDays,
+    overdueLevel,
+    qrUrl: buildVietQrUrl({
+      bankCode: invoice.bankCode,
+      bankAccountNo: invoice.bankAccountNo,
+      bankAccountName: invoice.bankAccountName,
+      amount: invoice.amount,
+      transferContent: invoice.transferContent,
+    }),
+  };
+};
 
 // ================= STUDENT ROUTES =================
 
@@ -189,6 +220,12 @@ router.get('/api/users/invoices', requireAdmin, async (req: Request, res: Respon
           studentName: true,
           email: true,
           phoneNumber: true,
+          enrollments: {
+            select: {
+              classId: true,
+              status: true,
+            },
+          },
         },
       },
       class: {
@@ -241,8 +278,10 @@ router.post('/api/users/invoices', requireAdmin, async (req: Request, res: Respo
     throw new BadRequestError('Tên chủ tài khoản không được để trống');
   }
 
-  const parsedDueDate = dueDate ? new Date(dueDate) : null;
-  if (parsedDueDate && Number.isNaN(parsedDueDate.getTime())) {
+  const parsedDueDate = dueDate
+    ? new Date(dueDate)
+    : new Date(Date.now() + 7 * 24 * 60 * 60 * 1000);
+  if (Number.isNaN(parsedDueDate.getTime())) {
     throw new BadRequestError('Hạn thanh toán không hợp lệ');
   }
 
@@ -383,6 +422,111 @@ router.patch('/api/users/invoices/:invoiceId/status', requireAdmin, async (req: 
   });
 
   res.send(enrichInvoice(updated));
+});
+
+// ADMIN: Gia hạn / Cập nhật hạn thanh toán hóa đơn
+router.patch('/api/users/invoices/:invoiceId/due-date', requireAdmin, async (req: Request, res: Response) => {
+  const invoiceId = Number(req.params.invoiceId);
+  if (Number.isNaN(invoiceId)) {
+    throw new BadRequestError('Mã hóa đơn không hợp lệ');
+  }
+
+  const existing = await prisma.invoice.findUnique({ where: { id: invoiceId } });
+  if (!existing) {
+    throw new NotFoundError();
+  }
+
+  const { dueDate, extendDays } = req.body || {};
+  let nextDueDate: Date | null = null;
+
+  if (extendDays !== undefined) {
+    const days = Number(extendDays);
+    if (!Number.isInteger(days) || days <= 0 || days > 365) {
+      throw new BadRequestError('Số ngày gia hạn phải là số nguyên từ 1 đến 365');
+    }
+    const base = existing.dueDate && existing.dueDate.getTime() > Date.now()
+      ? existing.dueDate
+      : new Date();
+    nextDueDate = new Date(base.getTime() + days * 24 * 60 * 60 * 1000);
+  } else if (dueDate) {
+    nextDueDate = new Date(dueDate);
+    if (Number.isNaN(nextDueDate.getTime())) {
+      throw new BadRequestError('Ngày hạn thanh toán không hợp lệ');
+    }
+  } else {
+    throw new BadRequestError('Vui lòng cung cấp ngày hạn mới hoặc số ngày gia hạn');
+  }
+
+  const updated = await prisma.invoice.update({
+    where: { id: invoiceId },
+    data: { dueDate: nextDueDate },
+    include: {
+      student: {
+        select: {
+          studentId: true,
+          studentName: true,
+          email: true,
+          phoneNumber: true,
+          enrollments: { select: { classId: true, status: true } },
+        },
+      },
+      class: { select: { classId: true, className: true, grade: true } },
+    },
+  });
+
+  res.send(enrichInvoice(updated));
+});
+
+// ADMIN: Cho nghỉ học (DROPPED) học sinh quá hạn học phí nghiêm trọng (bảo toàn lịch sử học tập & hóa đơn)
+router.post('/api/users/invoices/:invoiceId/drop-student', requireAdmin, async (req: Request, res: Response) => {
+  const invoiceId = Number(req.params.invoiceId);
+  if (Number.isNaN(invoiceId)) {
+    throw new BadRequestError('Mã hóa đơn không hợp lệ');
+  }
+
+  const existing = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      student: { select: { studentId: true, studentName: true } },
+    },
+  });
+
+  if (!existing) {
+    throw new NotFoundError();
+  }
+
+  const result = await prisma.student_Class.updateMany({
+    where: {
+      studentId: existing.studentId,
+      status: EnrollmentStatus.ACTIVE,
+      ...(existing.classId ? { classId: existing.classId } : {}),
+    },
+    data: {
+      status: EnrollmentStatus.DROPPED,
+    },
+  });
+
+  const updatedInvoice = await prisma.invoice.findUnique({
+    where: { id: invoiceId },
+    include: {
+      student: {
+        select: {
+          studentId: true,
+          studentName: true,
+          email: true,
+          phoneNumber: true,
+          enrollments: { select: { classId: true, status: true } },
+        },
+      },
+      class: { select: { classId: true, className: true, grade: true } },
+    },
+  });
+
+  res.send({
+    message: `Đã đánh dấu nghỉ học (DROPPED) cho học sinh ${existing.student.studentName} (${result.count} lớp).`,
+    droppedCount: result.count,
+    invoice: updatedInvoice ? enrichInvoice(updatedInvoice) : null,
+  });
 });
 
 // ADMIN: Xóa hóa đơn
