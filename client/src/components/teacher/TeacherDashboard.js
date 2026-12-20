@@ -6,6 +6,7 @@ import TeacherClassListView from './TeacherClassListView';
 import TeacherAttendanceView from './TeacherAttendanceView';
 import TeacherGradesView from './TeacherGradesView';
 import TeacherPostsView from './TeacherPostsView';
+import TeacherAnalyticsView from './TeacherAnalyticsView';
 
 const TeacherDashboard = ({ currentUser }) => {
   const router = useRouter();
@@ -32,6 +33,8 @@ const TeacherDashboard = ({ currentUser }) => {
         return <TeacherGradesView />;
       case 'posts':
         return <TeacherPostsView />;
+      case 'analytics':
+        return <TeacherAnalyticsView />;
       case 'profile':
       default:
         return <TeacherProfileView currentUser={currentUser} />;
@@ -39,7 +42,13 @@ const TeacherDashboard = ({ currentUser }) => {
   };
 
   return (
-    <div className="container-fluid py-4 px-4">
+    <div
+      className="container-fluid py-4 px-4"
+      style={{
+        background:
+          'radial-gradient(circle at 8% 0%, rgba(186, 221, 247, 0.42) 0%, rgba(186, 221, 247, 0) 42%), radial-gradient(circle at 96% 12%, rgba(208, 232, 250, 0.45) 0%, rgba(208, 232, 250, 0) 38%), linear-gradient(180deg, #F3F9FE 0%, #F8FBFF 52%, #EFF6FC 100%)',
+      }}
+    >
       <div className="row g-4">
         <div className="col-12 col-md-3 col-xl-2">
           <TeacherSidebar activeTab={activeTab} setActiveTab={handleTabChange} />

@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import axios from 'axios';
 import useRequest from '../../hooks/use-request';
 
@@ -20,6 +20,7 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
   const [searchResults, setSearchResults] = useState([]);
   const [hasSearched, setHasSearched] = useState(false);
   const [selectedStudent, setSelectedStudent] = useState(null);
+  const searchBoxRef = useRef(null);
 
   const fetchStudents = async () => {
     try {
@@ -42,6 +43,17 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
     fetchStudents();
   }, []);
 
+  // Đóng dropdown gợi ý khi click ra ngoài khung tìm kiếm
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (searchBoxRef.current && !searchBoxRef.current.contains(event.target)) {
+        setHasSearched(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
   const { doRequest, errors, loading: assigning } = useRequest({
     url: `/api/users/classes/${classInfo.classId}/students`,
     method: 'post',
@@ -56,24 +68,32 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
     }
   });
 
-  const handleSearchStudents = (e) => {
-    if (e) e.preventDefault();
-    const term = searchKeyword.trim().toLowerCase();
-    if (!term) {
-      setSearchResults([]);
-      setHasSearched(false);
-      return;
-    }
-
-    const results = availableStudents.filter((s) => {
+  const filterAvailable = (keyword) => {
+    const term = String(keyword || '').trim().toLowerCase();
+    if (!term) return availableStudents;
+    return availableStudents.filter((s) => {
       const name = (s.studentName || '').toLowerCase();
       const id = (s.studentId || '').toLowerCase();
       const email = (s.email || '').toLowerCase();
       const phone = s.phoneNumber || '';
       return name.includes(term) || id.includes(term) || email.includes(term) || phone.includes(term);
     });
+  };
 
-    setSearchResults(results);
+  const handleSearchFocus = () => {
+    setSearchResults(filterAvailable(searchKeyword));
+    setHasSearched(true);
+  };
+
+  const handleSearchChange = (value) => {
+    setSearchKeyword(value);
+    setSearchResults(filterAvailable(value));
+    setHasSearched(true);
+  };
+
+  const handleSearchStudents = (e) => {
+    if (e) e.preventDefault();
+    setSearchResults(filterAvailable(searchKeyword));
     setHasSearched(true);
   };
 
@@ -233,7 +253,7 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
       <div className="p-3 d-flex flex-column gap-3">
         {/* Khu vực Tìm kiếm & Gợi ý học sinh để thêm vào lớp */}
         {canManage && classInfo.status !== 'Đã hoàn thành' && (
-          <div className="card border rounded-1 p-3 bg-light">
+          <div className="card border rounded-1 p-3 bg-light" ref={searchBoxRef}>
             <div className="fw-semibold small text-dark mb-2">
               Tìm kiếm và thêm học sinh vào lớp này
             </div>
@@ -243,13 +263,13 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
                 <input
                   type="text"
                   value={searchKeyword}
-                  onChange={(e) => setSearchKeyword(e.target.value)}
-                  placeholder="Nhập mã học sinh hoặc tên (nhấn Enter hoặc bấm Tìm)..."
+                  onFocus={handleSearchFocus}
+                  onChange={(e) => handleSearchChange(e.target.value)}
+                  placeholder="Nhấn để xem danh sách học sinh hoặc gõ mã / tên / SĐT..."
                   className="form-control form-control-sm rounded-1"
                 />
                 <button
                   type="submit"
-                  disabled={!searchKeyword.trim()}
                   className="btn btn-outline-dark btn-sm rounded-1 px-3 text-nowrap"
                 >
                   Tìm
@@ -257,64 +277,80 @@ const ClassStudentsPanel = ({ classInfo, canManage, onClose, onChanged }) => {
               </div>
             </form>
 
-            {/* Danh sách gợi ý xổ xuống khi ấn tìm/enter */}
+            {/* Danh sách gợi ý xổ xuống ngay khi nhấn vào ô tìm kiếm (hiển thị ~5 học sinh + thanh cuộn) */}
             {hasSearched && (
-              <div
-                className="border rounded-1 bg-white mb-2 overflow-hidden"
-                style={{ maxHeight: '220px', overflowY: 'auto' }}
-              >
-                {searchResults.length === 0 ? (
-                  <div className="p-3 text-center text-muted small">
-                    Không tìm thấy học sinh phù hợp (hoặc học sinh đã thuộc lớp khác).
-                  </div>
-                ) : (
-                  <div className="list-group list-group-flush">
-                    {searchResults.map((s) => (
-                      <button
-                        key={s.studentId}
-                        type="button"
-                        onClick={() => handleSelectStudent(s)}
-                        className="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 border-0 border-bottom text-start"
-                        style={{ fontSize: '13px' }}
-                      >
-                        <div>
-                          <span className="fw-semibold text-dark font-monospace me-2">
-                            {s.studentId}
-                          </span>
-                          <span className="text-dark fw-semibold me-2">{s.studentName}</span>
-                          <span className="text-secondary small">
-                            ({s.gender || 'Nam'} - {s.phoneNumber || s.email})
-                          </span>
-                        </div>
-                        <div className="d-flex align-items-center gap-2">
-                          {s.lastStatus === 'TRANSFERRED' ? (
-                            <span className="badge text-bg-light border text-secondary rounded-1 fw-normal">
-                              Chuyển từ lớp {s.lastClassId}
+              <div className="border rounded-1 bg-white mb-2" style={{ overflow: 'hidden' }}>
+                <div
+                  className="px-3 py-1 border-bottom bg-light d-flex justify-content-between align-items-center text-secondary"
+                  style={{ fontSize: '11.5px' }}
+                >
+                  <span>
+                    Có <strong>{searchResults.length}</strong> học sinh có thể thêm
+                    {searchResults.length > 5 ? ' (cuộn để xem thêm)' : ''}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => setHasSearched(false)}
+                    className="btn btn-link p-0 text-secondary text-decoration-none"
+                    style={{ fontSize: '11.5px' }}
+                  >
+                    Đóng
+                  </button>
+                </div>
+                <div style={{ maxHeight: '235px', overflowY: 'auto' }}>
+                  {searchResults.length === 0 ? (
+                    <div className="p-3 text-center text-muted small">
+                      Không tìm thấy học sinh phù hợp (hoặc học sinh đã thuộc lớp khác).
+                    </div>
+                  ) : (
+                    <div className="list-group list-group-flush">
+                      {searchResults.map((s) => (
+                        <button
+                          key={s.studentId}
+                          type="button"
+                          onClick={() => handleSelectStudent(s)}
+                          className="list-group-item list-group-item-action d-flex justify-content-between align-items-center py-2 px-3 border-0 border-bottom text-start"
+                          style={{ fontSize: '13px', minHeight: '46px' }}
+                        >
+                          <div>
+                            <span className="fw-semibold text-dark font-monospace me-2">
+                              {s.studentId}
                             </span>
-                          ) : s.lastStatus === 'DROPPED' ? (
-                            <span className="badge text-bg-light border text-danger rounded-1 fw-normal">
-                              Thôi học từ lớp {s.lastClassId}
+                            <span className="text-dark fw-semibold me-2">{s.studentName}</span>
+                            <span className="text-secondary small">
+                              ({s.gender || 'Nam'} - {s.phoneNumber || s.email})
                             </span>
-                          ) : s.lastStatus === 'COMPLETED' ? (
-                            <span className="badge text-bg-light border text-primary rounded-1 fw-normal">
-                              Đã hoàn thành lớp {s.lastClassId}
+                          </div>
+                          <div className="d-flex align-items-center gap-2">
+                            {s.lastStatus === 'TRANSFERRED' ? (
+                              <span className="badge text-bg-light border text-secondary rounded-1 fw-normal">
+                                Chuyển từ lớp {s.lastClassId}
+                              </span>
+                            ) : s.lastStatus === 'DROPPED' ? (
+                              <span className="badge text-bg-light border text-danger rounded-1 fw-normal">
+                                Thôi học từ lớp {s.lastClassId}
+                              </span>
+                            ) : s.lastStatus === 'COMPLETED' ? (
+                              <span className="badge text-bg-light border text-primary rounded-1 fw-normal">
+                                Đã hoàn thành lớp {s.lastClassId}
+                              </span>
+                            ) : (
+                              <span className="badge text-bg-light border text-success rounded-1 fw-normal">
+                                Học sinh mới
+                              </span>
+                            )}
+                            <span
+                              className="btn btn-outline-dark btn-sm py-0 px-2 rounded-1"
+                              style={{ fontSize: '11px' }}
+                            >
+                              Chọn
                             </span>
-                          ) : (
-                            <span className="badge text-bg-light border text-success rounded-1 fw-normal">
-                              Học sinh mới
-                            </span>
-                          )}
-                          <span
-                            className="btn btn-outline-dark btn-sm py-0 px-2 rounded-1"
-                            style={{ fontSize: '11px' }}
-                          >
-                            Chọn
-                          </span>
-                        </div>
-                      </button>
-                    ))}
-                  </div>
-                )}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                </div>
               </div>
             )}
 

@@ -13,13 +13,29 @@ const formatDateShort = (dStr) => {
   return d.toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' });
 };
 
+const formatCurrency = (amount) => {
+  return new Intl.NumberFormat('vi-VN', { style: 'currency', currency: 'VND' }).format(amount || 0);
+};
+
+const POST_CATEGORY_LABELS = {
+  ANNOUNCEMENT: { label: 'Thông báo', cls: 'text-bg-primary' },
+  MATERIAL: { label: 'Tài liệu', cls: 'text-bg-info' },
+  ASSIGNMENT: { label: 'Bài tập', cls: 'text-bg-warning' },
+};
+
 const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveTab }) => {
   const [schedules, setSchedules] = useState([]);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
+  const [gradeSummary, setGradeSummary] = useState({ overallAverage: null, gradedClasses: 0, totalClasses: 0 });
+  const [recentPosts, setRecentPosts] = useState([]);
+  const [invoices, setInvoices] = useState([]);
 
   useEffect(() => {
     const fetchSchedules = async () => {
-      if (!activeClass?.classId) return;
+      if (!activeClass?.classId) {
+        setSchedules([]);
+        return;
+      }
       setLoadingSchedule(true);
       try {
         const res = await axios.get('/api/users/schedules', {
@@ -35,6 +51,28 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
 
     fetchSchedules();
   }, [activeClass?.classId]);
+
+  useEffect(() => {
+    const fetchActivities = async () => {
+      try {
+        const [gradesRes, postsRes, invoicesRes] = await Promise.all([
+          axios.get('/api/users/students/me/grades').catch(() => ({ data: null })),
+          axios.get('/api/users/students/me/posts').catch(() => ({ data: [] })),
+          axios.get('/api/users/students/me/invoices').catch(() => ({ data: [] })),
+        ]);
+
+        if (gradesRes.data?.summary) {
+          setGradeSummary(gradesRes.data.summary);
+        }
+        setRecentPosts((postsRes.data || []).slice(0, 4));
+        setInvoices(invoicesRes.data || []);
+      } catch (err) {
+        console.error('Lỗi tải tổng quan hoạt động học sinh:', err);
+      }
+    };
+
+    fetchActivities();
+  }, []);
 
   // Tìm buổi học tiếp theo
   const now = new Date();
@@ -58,6 +96,11 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
   const absentCount = attendance.filter((a) => a.status === 'ABSENT').length;
   const attendanceRate = totalAttendance > 0 ? Math.round((presentCount / totalAttendance) * 100) : 100;
 
+  // Tính thống kê hóa đơn
+  const unpaidInvoices = invoices.filter((inv) => inv.status === 'UNPAID');
+  const pendingInvoices = invoices.filter((inv) => inv.status === 'PENDING_CONFIRMATION');
+  const unpaidTotal = unpaidInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
+
   return (
     <div className="d-flex flex-column gap-3">
       {/* Thẻ chào mừng & Thông tin học sinh */}
@@ -72,7 +115,17 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
               <code className="text-dark bg-light px-1 border rounded-1">{student?.userId}</code>
             </div>
           </div>
-          <div>
+          <div className="d-flex align-items-center gap-2">
+            {unpaidInvoices.length > 0 && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('billing')}
+                className="btn btn-danger btn-sm rounded-1 px-2 py-1"
+                style={{ fontSize: '12px' }}
+              >
+                {unpaidInvoices.length} hóa đơn chưa thanh toán →
+              </button>
+            )}
             <span className="badge text-bg-light border text-secondary rounded-1 fw-normal px-2 py-1">
               Vai trò: HỌC SINH
             </span>
@@ -80,18 +133,18 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
         </div>
       </div>
 
-      {/* Lưới Thống kê 3 Thẻ */}
+      {/* Lưới Thống kê 4 Thẻ */}
       <div className="row g-3">
         {/* Thẻ 1: Lớp học hiện tại */}
-        <div className="col-12 col-md-4">
-          <div className="card border rounded-1 p-3 bg-white h-100">
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card border rounded-1 p-3 bg-white h-100 d-flex flex-column">
             <div
               className="text-secondary small fw-semibold text-uppercase"
               style={{ fontSize: '11px', letterSpacing: '0.5px' }}
             >
               Lớp Học Của Tôi
             </div>
-            <div className="fs-3 fw-bold text-dark my-1">
+            <div className="fs-4 fw-bold text-dark my-1">
               {activeClass ? activeClass.className : 'Chưa xếp'}
             </div>
             <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
@@ -107,53 +160,46 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
             <button
               onClick={() => setActiveTab('my-class')}
               className="btn btn-link p-0 text-dark small text-decoration-none mt-auto text-start"
-              style={{ fontSize: '13px' }}
+              style={{ fontSize: '12.5px' }}
             >
-              Xem chi tiết bạn học →
+              Xem chi tiết lớp học →
             </button>
           </div>
         </div>
 
-        {/* Thẻ 2: Buổi học tiếp theo */}
-        <div className="col-12 col-md-4">
-          <div className="card border rounded-1 p-3 bg-white h-100">
+        {/* Thẻ 2: Kết quả học tập */}
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card border rounded-1 p-3 bg-white h-100 d-flex flex-column">
             <div
               className="text-secondary small fw-semibold text-uppercase"
               style={{ fontSize: '11px', letterSpacing: '0.5px' }}
             >
-              Buổi Học Kế Tiếp
+              Điểm Trung Bình
             </div>
-            {nextLesson ? (
-              <>
-                <div className="fw-bold text-dark my-1 text-truncate" style={{ fontSize: '17px' }}>
-                  {nextLesson.lessonTopic || 'Tiết học trên lớp'}
-                </div>
-                <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
-                  🕒 {formatTimeShort(nextLesson.startTime)} - {formatTimeShort(nextLesson.endTime)} (
-                  {formatDateShort(nextLesson.startTime)}) | Phòng: <strong>{nextLesson.room || 'P.Học'}</strong>
-                </div>
-              </>
-            ) : (
-              <>
-                <div className="fs-6 fw-bold text-muted my-1">Không có lịch học sắp tới</div>
-                <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
-                  Hiện chưa có tiết học tiếp theo trong hệ thống.
-                </div>
-              </>
-            )}
+            <div className="d-flex align-items-baseline gap-2 my-1">
+              <span className="fs-4 fw-bold text-primary">
+                {gradeSummary.overallAverage !== null ? gradeSummary.overallAverage.toFixed(2) : '--'}
+              </span>
+              <span className="small text-muted" style={{ fontSize: '12px' }}>
+                / 10
+              </span>
+            </div>
+            <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
+              Đã có điểm: <strong>{gradeSummary.gradedClasses}/{gradeSummary.totalClasses}</strong> lớp
+            </div>
             <button
-              onClick={() => setActiveTab('schedule')}
+              onClick={() => setActiveTab('grades')}
               className="btn btn-link p-0 text-dark small text-decoration-none mt-auto text-start"
-              style={{ fontSize: '13px' }}
+              style={{ fontSize: '12.5px' }}
             >
-              Xem thời khóa biểu tuần →
+              Xem bảng điểm chi tiết →
             </button>
           </div>
         </div>
 
         {/* Thẻ 3: Tỷ lệ Chuyên cần */}
-        <div className="col-12 col-md-4">
-          <div className="card border rounded-1 p-3 bg-white h-100">
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card border rounded-1 p-3 bg-white h-100 d-flex flex-column">
             <div
               className="text-secondary small fw-semibold text-uppercase"
               style={{ fontSize: '11px', letterSpacing: '0.5px' }}
@@ -161,21 +207,138 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
               Tỷ Lệ Chuyên Cần
             </div>
             <div className="d-flex align-items-baseline gap-2 my-1">
-              <span className="fs-3 fw-bold text-success">{attendanceRate}%</span>
+              <span className="fs-4 fw-bold text-success">{attendanceRate}%</span>
               <span className="small text-muted" style={{ fontSize: '12px' }}>
-                ({presentCount}/{totalAttendance} buổi có mặt)
+                ({presentCount}/{totalAttendance} buổi)
               </span>
             </div>
             <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
-              Vắng phép: <strong>{excusedCount}</strong> | Vắng không phép: <strong className="text-danger">{absentCount}</strong>
+              Có phép: <strong>{excusedCount}</strong> | Không phép: <strong className="text-danger">{absentCount}</strong>
             </div>
             <button
               onClick={() => setActiveTab('attendance')}
               className="btn btn-link p-0 text-dark small text-decoration-none mt-auto text-start"
-              style={{ fontSize: '13px' }}
+              style={{ fontSize: '12.5px' }}
             >
-              Xem sổ điểm danh chi tiết →
+              Xem sổ điểm danh →
             </button>
+          </div>
+        </div>
+
+        {/* Thẻ 4: Học phí & Hóa đơn */}
+        <div className="col-12 col-sm-6 col-xl-3">
+          <div className="card border rounded-1 p-3 bg-white h-100 d-flex flex-column">
+            <div
+              className="text-secondary small fw-semibold text-uppercase"
+              style={{ fontSize: '11px', letterSpacing: '0.5px' }}
+            >
+              Học Phí Cần Đóng
+            </div>
+            <div className={`fs-5 fw-bold my-1 ${unpaidTotal > 0 ? 'text-danger' : 'text-success'}`}>
+              {formatCurrency(unpaidTotal)}
+            </div>
+            <div className="small text-secondary mb-2" style={{ fontSize: '12px' }}>
+              Chưa đóng: <strong>{unpaidInvoices.length}</strong> | Chờ xác nhận: <strong>{pendingInvoices.length}</strong>
+            </div>
+            <button
+              onClick={() => setActiveTab('billing')}
+              className="btn btn-link p-0 text-dark small text-decoration-none mt-auto text-start"
+              style={{ fontSize: '12.5px' }}
+            >
+              Thanh toán bằng QR ngân hàng →
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Buổi học kế tiếp + Thông báo mới nhất */}
+      <div className="row g-3">
+        <div className="col-12 col-lg-5">
+          <div className="card border rounded-1 p-3 bg-white h-100 d-flex flex-column">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span
+                className="text-secondary small fw-semibold text-uppercase"
+                style={{ fontSize: '11px', letterSpacing: '0.5px' }}
+              >
+                Buổi Học Kế Tiếp
+              </span>
+              <button
+                onClick={() => setActiveTab('schedule')}
+                className="btn btn-link p-0 text-dark small text-decoration-none"
+                style={{ fontSize: '12px' }}
+              >
+                Lịch tuần →
+              </button>
+            </div>
+            {nextLesson ? (
+              <div className="p-3 bg-light border rounded-1 mt-1">
+                <div className="fw-bold text-dark mb-1" style={{ fontSize: '15px' }}>
+                  {nextLesson.lessonTopic || 'Tiết học trên lớp'}
+                </div>
+                <div className="small text-secondary mb-1">
+                  🕒 {formatTimeShort(nextLesson.startTime)} - {formatTimeShort(nextLesson.endTime)} ({formatDateShort(nextLesson.startTime)})
+                </div>
+                <div className="small text-secondary">
+                  📍 Phòng: <strong>{nextLesson.room || 'P.Học'}</strong> | GV: <strong>{nextLesson.homeroomTeacherName || 'Chưa phân công'}</strong>
+                </div>
+              </div>
+            ) : (
+              <div className="p-3 bg-light border rounded-1 text-muted small mt-1">
+                Hiện chưa có lịch học sắp tới trong hệ thống.
+              </div>
+            )}
+          </div>
+        </div>
+
+        <div className="col-12 col-lg-7">
+          <div className="card border rounded-1 p-3 bg-white h-100">
+            <div className="d-flex justify-content-between align-items-center mb-2">
+              <span
+                className="text-secondary small fw-semibold text-uppercase"
+                style={{ fontSize: '11px', letterSpacing: '0.5px' }}
+              >
+                Thông Báo & Bài Tập Mới Nhất
+              </span>
+              <button
+                onClick={() => setActiveTab('posts')}
+                className="btn btn-link p-0 text-dark small text-decoration-none"
+                style={{ fontSize: '12px' }}
+              >
+                Xem tất cả →
+              </button>
+            </div>
+
+            {recentPosts.length === 0 ? (
+              <div className="p-3 bg-light border rounded-1 text-muted small">
+                Chưa có thông báo hay tài liệu nào từ giảng viên.
+              </div>
+            ) : (
+              <div className="d-flex flex-column gap-2">
+                {recentPosts.map((post) => {
+                  const cat = POST_CATEGORY_LABELS[post.category] || { label: post.category, cls: 'text-bg-secondary' };
+                  return (
+                    <div
+                      key={post.id}
+                      onClick={() => setActiveTab('posts')}
+                      role="button"
+                      className="p-2 border rounded-1 d-flex justify-content-between align-items-center gap-2 bg-light"
+                      style={{ cursor: 'pointer' }}
+                    >
+                      <div className="text-truncate">
+                        {post.isPinned && <span className="me-1">📌</span>}
+                        <span className={`badge ${cat.cls} rounded-1 me-2`} style={{ fontSize: '10.5px' }}>
+                          {cat.label}
+                        </span>
+                        <span className="fw-semibold text-dark small">{post.title}</span>
+                      </div>
+                      <span className="text-muted flex-shrink-0" style={{ fontSize: '11px' }}>
+                        {formatDateShort(post.createdAt)}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            )}
           </div>
         </div>
       </div>

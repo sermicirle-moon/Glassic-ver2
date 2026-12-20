@@ -57,13 +57,15 @@ spec:
           port: 53
         - protocol: TCP
           port: 53
-    # Chỉ cho phép kết nối ra cổng PostgreSQL (5432) tới host DB
+    # Chỉ cho phép kết nối ra cổng PostgreSQL (5432) và ML Service local (8000) tới host
     - to:
         - ipBlock:
             cidr: 0.0.0.0/0
       ports:
         - protocol: TCP
           port: 5432
+        - protocol: TCP
+          port: 8000
     # Cho phép Server gọi HTTPS (443) tới Google OAuth & Resend API, chặn IP nội bộ/IMDS
     - to:
         - ipBlock:

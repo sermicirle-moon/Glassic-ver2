@@ -31,7 +31,7 @@ router.get("/api/users/classes/:classId/students", async (req: Request, res: Res
             where: {
                 classId,
                 student: { userId: user.userId },
-                status: EnrollmentStatus.ACTIVE
+                status: { in: [EnrollmentStatus.ACTIVE, EnrollmentStatus.COMPLETED] }
             }
         });
         isEnrolledStudent = !!studentEnrollment;

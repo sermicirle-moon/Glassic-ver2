@@ -28,18 +28,33 @@ const LandingPage = ({ currentUser }) => {
   // 1. Trường hợp CHƯA ĐĂNG NHẬP
   if (!currentUser) {
     return (
-      <div className="container py-5" style={{ maxWidth: '800px' }}>
-        <div className="p-4 p-md-5 mb-4 bg-white border rounded-1 text-center">
-          <h2 className="fw-bold text-dark mb-2">Hệ Thống Quản Lý Giáo Dục Glassic</h2>
-          <p className="text-secondary small mb-4">
-            Nền tảng quản trị phân hệ Lớp học, Giáo viên và Học sinh dành cho nhà trường.
+      <div className="container py-5" style={{ maxWidth: '880px' }}>
+        <div
+          className="card p-4 p-md-5 mb-4 text-center"
+          style={{
+            background: 'linear-gradient(135deg, #F5FAFF 0%, #FFFFFF 60%, #EAF4FC 100%)',
+          }}
+        >
+          <div className="d-flex justify-content-center mb-3">
+            <span className="gl-icon-box" style={{ width: '56px', height: '56px', borderRadius: '16px' }}>
+              <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M22 10v6M2 10l10-5 10 5-10 5z" />
+                <path d="M6 12v5c3 3 9 3 12 0v-5" />
+              </svg>
+            </span>
+          </div>
+          <h2 className="fw-bold text-dark mb-2" style={{ letterSpacing: '-0.02em' }}>
+            Hệ Thống Quản Lý Giáo Dục Glassic
+          </h2>
+          <p className="text-secondary mb-4 mx-auto" style={{ maxWidth: '540px', fontSize: '14.5px' }}>
+            Nền tảng quản trị phân hệ Lớp học, Giáo viên, Học sinh, Báo cáo thống kê AI và Thanh toán học phí VietQR dành cho nhà trường.
           </p>
-          <div className="d-flex justify-content-center gap-2">
-            <Link href="/auth/signin" className="btn btn-dark btn-sm rounded-1 px-4 py-2">
-              Đăng Nhập
+          <div className="d-flex justify-content-center gap-2 flex-wrap">
+            <Link href="/auth/signin" className="btn btn-dark px-4 py-2">
+              Đăng Nhập Hệ Thống
             </Link>
             {requiresSetup && (
-              <Link href="/auth/signup" className="btn btn-outline-secondary btn-sm rounded-1 px-4 py-2">
+              <Link href="/auth/signup" className="btn btn-outline-secondary px-4 py-2">
                 Khởi Tạo Super Admin
               </Link>
             )}
@@ -48,26 +63,43 @@ const LandingPage = ({ currentUser }) => {
 
         <div className="row g-3">
           <div className="col-md-4">
-            <div className="card h-100 border rounded-1 p-3 bg-white">
-              <div className="fw-bold text-dark small mb-1">Quản Trị Viên</div>
+            <div className="card h-100 p-4">
+              <div className="gl-icon-box mb-3">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" />
+                </svg>
+              </div>
+              <div className="fw-bold text-dark mb-1" style={{ fontSize: '15px' }}>Quản Trị Viên</div>
               <p className="text-secondary small mb-0">
-                Toàn quyền phân lớp, quản lý nhân sự giáo viên và hồ sơ học sinh.
+                Toàn quyền phân lớp, xếp lịch học, quản lý nhân sự, học viên và hóa đơn học phí VietQR.
               </p>
             </div>
           </div>
           <div className="col-md-4">
-            <div className="card h-100 border rounded-1 p-3 bg-white">
-              <div className="fw-bold text-dark small mb-1">Giáo Viên</div>
+            <div className="card h-100 p-4">
+              <div className="gl-icon-box mb-3">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20" />
+                  <path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z" />
+                </svg>
+              </div>
+              <div className="fw-bold text-dark mb-1" style={{ fontSize: '15px' }}>Giảng Viên</div>
               <p className="text-secondary small mb-0">
-                Theo dõi lớp phụ trách, quản lý học viên và sổ điểm điện tử.
+                Điểm danh, quản lý bài đăng, sổ điểm 4 đầu điểm có trọng số và báo cáo thống kê học tập.
               </p>
             </div>
           </div>
           <div className="col-md-4">
-            <div className="card h-100 border rounded-1 p-3 bg-white">
-              <div className="fw-bold text-dark small mb-1">Học Sinh</div>
+            <div className="card h-100 p-4">
+              <div className="gl-icon-box mb-3">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                  <circle cx="12" cy="8" r="6" />
+                  <path d="M15.477 12.89 17 22l-5-3-5 3 1.523-9.11" />
+                </svg>
+              </div>
+              <div className="fw-bold text-dark mb-1" style={{ fontSize: '15px' }}>Học Viên</div>
               <p className="text-secondary small mb-0">
-                Tra cứu kết quả học tập, thời khóa biểu và thông báo của trường.
+                Tra cứu tổng quan, thời khóa biểu, bảng điểm, tài liệu bài tập và thanh toán học phí qua QR.
               </p>
             </div>
           </div>
