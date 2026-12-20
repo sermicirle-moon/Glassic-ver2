@@ -1,15 +1,18 @@
 import 'bootstrap/dist/css/bootstrap.css';
+import '../styles/glassic-theme.css';
 import buildClient from '../api/build-client';
 import Header from '../components/Header';
 
 const AppComponent = ({ Component, pageProps, currentUser }) => {
+  const isTeacher = currentUser?.role === 'TEACHER';
+
   return (
-    <div className="d-flex flex-column min-vh-100 bg-light">
+    <div className="gl-app-shell">
       <Header currentUser={currentUser} />
-      <main className="flex-grow-1">
+      <main className={`flex-grow-1 ${isTeacher ? '' : 'gl-theme-scope'}`}>
         <Component currentUser={currentUser} {...pageProps} />
       </main>
-      <footer className="text-center py-3 text-muted small border-top bg-white">
+      <footer className="gl-app-footer text-center py-3">
         &copy; {new Date().getFullYear()} Glassic Management System. All rights reserved.
       </footer>
     </div>

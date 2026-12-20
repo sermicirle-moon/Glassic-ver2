@@ -35,7 +35,7 @@ router.get('/api/users/teachers/me/schedules', requireTeacher, async (req: Reque
           _count: {
             select: {
               enrollments: {
-                where: { status: 'ACTIVE' },
+                where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
               },
             },
           },
@@ -78,7 +78,7 @@ router.get('/api/users/teachers/me/schedules/:scheduleId/attendance', requireTea
       class: {
         include: {
           enrollments: {
-            where: { status: 'ACTIVE' },
+            where: { status: { in: ['ACTIVE', 'COMPLETED'] } },
             include: {
               student: true,
             },
@@ -138,7 +138,7 @@ router.get('/api/users/teachers/me/schedules/:scheduleId/attendance', requireTea
 router.post('/api/users/teachers/me/schedules/:scheduleId/attendance', requireTeacher, async (req: Request, res: Response) => {
   const userId = req.currentUser2!.userId;
   const scheduleId = Number(req.params.scheduleId);
-  const { records } = req.body;
+  const { records, lessonTopic } = req.body;
 
   if (Number.isNaN(scheduleId)) {
     throw new BadRequestError('Mã buổi học không hợp lệ');
@@ -178,9 +178,21 @@ router.post('/api/users/teachers/me/schedules/:scheduleId/attendance', requireTe
   }
 
   const now = new Date();
+  const normalizedTopic =
+    lessonTopic !== undefined
+      ? String(lessonTopic).trim() || null
+      : undefined;
 
-  await prisma.$transaction(
-    records.map((item: { studentId: string; status: 'PRESENT' | 'ABSENT' | 'EXCUSED'; notes?: string }) =>
+  await prisma.$transaction([
+    ...(normalizedTopic !== undefined
+      ? [
+          prisma.schedule.update({
+            where: { scheduleId },
+            data: { lessonTopic: normalizedTopic },
+          }),
+        ]
+      : []),
+    ...records.map((item: { studentId: string; status: 'PRESENT' | 'ABSENT' | 'EXCUSED'; notes?: string }) =>
       prisma.attendanceRecord.upsert({
         where: {
           scheduleId_studentId: {
@@ -201,12 +213,13 @@ router.post('/api/users/teachers/me/schedules/:scheduleId/attendance', requireTe
           recordedAt: now,
         },
       })
-    )
-  );
+    ),
+  ]);
 
   res.send({
     message: 'Xác nhận điểm danh thành công',
     recordedAt: now,
+    lessonTopic: normalizedTopic !== undefined ? normalizedTopic : schedule.lessonTopic,
   });
 });
 

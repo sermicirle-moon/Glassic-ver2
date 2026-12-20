@@ -15,6 +15,7 @@ import { studentManagementRouter } from "./routes/student-management/index.js";
 import { classManagementRouter } from "./routes/class-management/index.js";
 import { scheduleManagementRouter } from "./routes/schedule-management/index.js";
 import { adminManagementRouter } from "./routes/admin-management/index.js";
+import { invoiceManagementRouter } from "./routes/invoice-management/index.js";
 
 const app = express();
 
@@ -79,6 +80,7 @@ app.use(teacherManagementRouter);
 app.use(studentManagementRouter);
 app.use(classManagementRouter);
 app.use(scheduleManagementRouter);
+app.use(invoiceManagementRouter);
 
 app.all('*', async (_req, _res) => {
     throw new NotFoundError();

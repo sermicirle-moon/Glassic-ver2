@@ -1,30 +1,71 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
 
+const CATEGORY_META = {
+  ANNOUNCEMENT: { label: 'Thông báo', className: 'bg-light text-dark border' },
+  MATERIAL: { label: 'Tài liệu', className: 'bg-light text-primary border-primary-subtle' },
+  ASSIGNMENT: { label: 'Bài tập', className: 'bg-light text-danger border-danger-subtle' },
+};
+
 const StudentClassView = ({ activeClass, currentStudentId }) => {
   const [students, setStudents] = useState([]);
   const [loading, setLoading] = useState(true);
   const [searchTerm, setSearchTerm] = useState('');
 
+  const [posts, setPosts] = useState([]);
+  const [loadingPosts, setLoadingPosts] = useState(true);
+  const [expandedPosts, setExpandedPosts] = useState({});
+
   useEffect(() => {
-    const fetchClassStudents = async () => {
+    const fetchClassData = async () => {
       if (!activeClass?.classId) {
         setLoading(false);
+        setLoadingPosts(false);
         return;
       }
-      try {
-        setLoading(true);
-        const res = await axios.get(`/api/users/classes/${activeClass.classId}/students`);
-        setStudents(res.data || []);
-      } catch (err) {
-        console.error('Lỗi khi tải danh sách bạn học:', err);
-      } finally {
-        setLoading(false);
+      setLoading(true);
+      setLoadingPosts(true);
+
+      const [studentsRes, postsRes] = await Promise.allSettled([
+        axios.get(`/api/users/classes/${activeClass.classId}/students?status=ACTIVE`),
+        axios.get(`/api/users/students/me/classes/${activeClass.classId}/posts`),
+      ]);
+
+      if (studentsRes.status === 'fulfilled') {
+        setStudents(studentsRes.value.data || []);
+      } else {
+        console.error('Lỗi khi tải danh sách bạn học:', studentsRes.reason);
       }
+      setLoading(false);
+
+      if (postsRes.status === 'fulfilled') {
+        setPosts(postsRes.value.data || []);
+      } else {
+        console.error('Lỗi khi tải bài đăng lớp học:', postsRes.reason);
+      }
+      setLoadingPosts(false);
     };
 
-    fetchClassStudents();
+    fetchClassData();
   }, [activeClass?.classId]);
+
+  const recordPostClick = (postId, actionType = 'VIEW') => {
+    axios
+      .post(`/api/users/posts/${postId}/click`, { actionType })
+      .catch(() => {
+        // Bỏ qua lỗi ghi nhận ngầm để không ảnh hưởng trải nghiệm học sinh
+      });
+  };
+
+  const handleTogglePost = (postId) => {
+    setExpandedPosts((prev) => {
+      const nextOpen = !prev[postId];
+      if (nextOpen) {
+        recordPostClick(postId, 'VIEW');
+      }
+      return { ...prev, [postId]: nextOpen };
+    });
+  };
 
   if (!activeClass) {
     return (
@@ -72,7 +113,7 @@ const StudentClassView = ({ activeClass, currentStudentId }) => {
             {teacher ? (
               <div className="mt-1">
                 <div className="fw-bold text-dark" style={{ fontSize: '15px' }}>
-                  👨‍🏫 {teacher.teacherName}
+                  {teacher.teacherName}
                 </div>
                 <div className="small text-secondary mt-1" style={{ fontSize: '12px' }}>
                   Email: <a href={`mailto:${teacher.email}`} className="text-decoration-none text-dark">{teacher.email}</a>
@@ -85,6 +126,97 @@ const StudentClassView = ({ activeClass, currentStudentId }) => {
               <div className="text-muted small mt-1">Lớp hiện chưa có giáo viên chủ nhiệm.</div>
             )}
           </div>
+        </div>
+      </div>
+
+      {/* Bảng tin & Tài liệu học tập của lớp (tự động ghi nhận click) */}
+      <div className="card border rounded-1 bg-white">
+        <div className="p-3 border-bottom d-flex justify-content-between align-items-center">
+          <div>
+            <h6 className="fw-bold text-dark mb-0" style={{ fontSize: '14px' }}>
+              Bảng Tin & Học Liệu Lớp Học ({posts.length})
+            </h6>
+            <small className="text-secondary" style={{ fontSize: '12px' }}>
+              Thông báo, tài liệu bài giảng và bài tập từ giáo viên phụ trách
+            </small>
+          </div>
+        </div>
+
+        <div className="p-3">
+          {loadingPosts ? (
+            <div className="text-center py-3 text-muted small">Đang tải bảng tin lớp học...</div>
+          ) : posts.length === 0 ? (
+            <div className="text-center py-3 text-muted small">
+              Giáo viên chưa đăng thông báo hoặc tài liệu nào cho lớp này.
+            </div>
+          ) : (
+            <div className="d-flex flex-column gap-2">
+              {posts.map((post) => {
+                const cat = CATEGORY_META[post.category] || CATEGORY_META.ANNOUNCEMENT;
+                const isOpen = Boolean(expandedPosts[post.id]);
+                const createdStr = post.createdAt
+                  ? new Date(post.createdAt).toLocaleDateString('vi-VN')
+                  : '';
+
+                return (
+                  <div key={post.id} className="border rounded-1 p-3 bg-light">
+                    <div className="d-flex flex-wrap justify-content-between align-items-start gap-2">
+                      <div>
+                        <div className="d-flex align-items-center gap-2 mb-1">
+                          {post.isPinned && (
+                            <span className="badge rounded-1 bg-dark text-white" style={{ fontSize: '10px' }}>
+                              Ghim
+                            </span>
+                          )}
+                          <span className={`badge rounded-1 border fw-medium ${cat.className}`} style={{ fontSize: '11px' }}>
+                            {cat.label}
+                          </span>
+                          <span className="text-secondary" style={{ fontSize: '12px' }}>
+                            {post.teacher?.teacherName || 'Giáo viên'} • {createdStr}
+                          </span>
+                        </div>
+                        <div className="fw-semibold text-dark" style={{ fontSize: '14px' }}>
+                          {post.title}
+                        </div>
+                      </div>
+
+                      <button
+                        type="button"
+                        className="btn btn-sm btn-outline-dark rounded-1"
+                        style={{ fontSize: '12px' }}
+                        onClick={() => handleTogglePost(post.id)}
+                      >
+                        {isOpen ? 'Thu gọn' : 'Xem nội dung'}
+                      </button>
+                    </div>
+
+                    {isOpen && (
+                      <div className="mt-2 pt-2 border-top bg-white p-3 rounded-1" style={{ fontSize: '13.5px' }}>
+                        <div style={{ whiteSpace: 'pre-line' }} className="text-dark">
+                          {post.content}
+                        </div>
+
+                        {post.attachmentUrl && (
+                          <div className="mt-2 pt-2 border-top">
+                            <a
+                              href={post.attachmentUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="btn btn-sm btn-dark rounded-1"
+                              style={{ fontSize: '12px' }}
+                              onClick={() => recordPostClick(post.id, 'DOWNLOAD')}
+                            >
+                              Mở / Tải tài liệu đính kèm
+                            </a>
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
       </div>
 

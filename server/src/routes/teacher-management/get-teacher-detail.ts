@@ -25,6 +25,8 @@ router.get("/api/users/teachers/:teacherId", requireAdmin, async (req: Request, 
             user: {
                 select: {
                     username: true,
+                    password: true,
+                    googleId: true,
                     role: true,
                     createdAt: true
                 }
@@ -89,6 +91,8 @@ router.get("/api/users/teachers/:teacherId", requireAdmin, async (req: Request, 
         address: teacher.address,
         userId: teacher.userId,
         username: teacher.user?.username || "",
+        hasPassword: Boolean(teacher.user?.password),
+        googleLinked: Boolean(teacher.user?.googleId),
         role: teacher.user?.role || "TEACHER",
         createdAt: teacher.user?.createdAt || null,
         postCount: teacher._count.posts,

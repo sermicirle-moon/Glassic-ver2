@@ -21,8 +21,7 @@ router.post("/api/users/classes/:classId/students", [
     const { studentId, fromClassId } = req.body;
 
     const cls = await prisma.class.findUnique({
-        where: { classId },
-        include: { _count: { select: { enrollments: true } } }
+        where: { classId }
     });
     if (!cls) {
         throw new NotFoundError();
