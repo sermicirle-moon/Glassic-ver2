@@ -22,7 +22,8 @@ router.delete("/api/users/classes/:classId", requireAdmin, async (req: Request, 
                 select: {
                     schedules: true,
                     grades: true,
-                    posts: true
+                    posts: true,
+                    invoices: true
                 }
             }
         }
@@ -42,11 +43,12 @@ router.delete("/api/users/classes/:classId", requireAdmin, async (req: Request, 
         existing.enrollments.length > 0 ||
         existing._count.schedules > 0 ||
         existing._count.grades > 0 ||
-        existing._count.posts > 0;
+        existing._count.posts > 0 ||
+        existing._count.invoices > 0;
 
     if (hasHistory) {
         throw new BadRequestError(
-            "Lớp đã có dữ liệu lịch sử (học sinh đã chuyển/hoàn thành, lịch học, điểm số hoặc bài đăng) nên không thể xóa vĩnh viễn để bảo toàn lịch sử. Hãy chuyển trạng thái lớp sang 'Tạm ngưng' hoặc 'Đã hoàn thành'."
+            "Lớp đã có dữ liệu lịch sử (học sinh đã chuyển/hoàn thành, lịch học, điểm số, bài đăng hoặc hóa đơn học phí) nên không thể xóa vĩnh viễn để bảo toàn lịch sử. Hãy chuyển trạng thái lớp sang 'Tạm ngưng' hoặc 'Đã hoàn thành'."
         );
     }
 

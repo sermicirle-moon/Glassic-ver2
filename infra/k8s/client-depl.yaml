@@ -49,28 +49,28 @@ spec:
             limits:
               cpu: "1000m"
               memory: "1Gi"
-              ephemeral-storage: "512Mi"
+              ephemeral-storage: "1Gi"
+          # Local dev chạy `next dev`: dùng tcpSocket thay cho `httpGet /` để tránh spam GET /
+          # và tránh đánh dấu NotReady/restart khi Next.js đang compile route lần đầu.
+          # Production Hardened vẫn dùng httpGet đầy đủ trong `infra/k8s-prod/client-depl.yaml`.
           startupProbe:
-            httpGet:
-              path: /
+            tcpSocket:
               port: 3000
             periodSeconds: 3
             timeoutSeconds: 5
             failureThreshold: 40
           livenessProbe:
-            httpGet:
-              path: /
+            tcpSocket:
               port: 3000
-            initialDelaySeconds: 10
-            periodSeconds: 15
+            initialDelaySeconds: 15
+            periodSeconds: 30
             timeoutSeconds: 5
             failureThreshold: 3
           readinessProbe:
-            httpGet:
-              path: /
+            tcpSocket:
               port: 3000
             initialDelaySeconds: 5
-            periodSeconds: 10
+            periodSeconds: 15
             timeoutSeconds: 5
             failureThreshold: 3
           env:
@@ -95,7 +95,7 @@ spec:
             sizeLimit: 64Mi
         - name: next-cache
           emptyDir:
-            sizeLimit: 128Mi
+            sizeLimit: 256Mi
 ---
 apiVersion: v1
 kind: Service
