@@ -398,8 +398,20 @@ const ScheduleManagementView = () => {
 
       {/* Chú thích hướng dẫn thao tác ở footer */}
       <div className="p-3 border-top bg-light text-secondary small d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div style={{ fontSize: '12px' }}>
-          Mẹo thao tác: <strong>Kéo thả</strong> thẻ buổi học sang ô khác để dời ngày/giờ. <strong>Bấm vào</strong> buổi học để sửa hoặc xóa. <strong>Bấm vào ô trống</strong> để tạo lịch nhanh.
+        <div className="d-flex flex-wrap align-items-center gap-3" style={{ fontSize: '12px' }}>
+          <span>
+            Mẹo thao tác: <strong>Kéo thả</strong> thẻ buổi học để dời ngày/giờ · <strong>Bấm vào</strong> buổi học để sửa/xóa · <strong>Bấm ô trống</strong> để tạo nhanh.
+          </span>
+          <span className="d-inline-flex align-items-center gap-2">
+            <span className="d-inline-flex align-items-center gap-1">
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#2563eb', display: 'inline-block' }} />
+              Sắp tới / Đang học
+            </span>
+            <span className="d-inline-flex align-items-center gap-1">
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#94a3b8', display: 'inline-block' }} />
+              Đã qua
+            </span>
+          </span>
         </div>
         <div className="font-monospace" style={{ fontSize: '11px' }}>
           Tổng cộng: {schedules.length} buổi học

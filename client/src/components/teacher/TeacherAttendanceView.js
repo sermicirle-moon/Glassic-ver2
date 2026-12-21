@@ -478,6 +478,174 @@ const SCOPED_STYLES = `
     background: var(--gl-pastel-soft);
   }
 
+  .gl-att-table tbody tr.is-past-row {
+    background: #F8FAFC;
+    color: #64748B;
+  }
+
+  .gl-att-table tbody tr.is-past-row td {
+    color: #64748B;
+  }
+
+  .gl-att-table tbody tr.is-past-row:hover {
+    background: #F1F5F9;
+  }
+
+  .gl-att-table tbody tr.is-today-row {
+    background: #F2F8FE;
+  }
+
+  .gl-att-table tbody tr.is-today-row:hover {
+    background: #E8F3FC;
+  }
+
+  .gl-att-tabs {
+    display: inline-flex;
+    padding: 4px;
+    border-radius: 12px;
+    background: #E9F2FA;
+    border: 1px solid #CFE1F2;
+    gap: 4px;
+  }
+
+  .gl-att-tab-btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    height: 36px;
+    padding: 0 15px;
+    border: none;
+    border-radius: 9px;
+    background: transparent;
+    color: #466480;
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background-color 0.15s ease, color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .gl-att-tab-btn:hover:not(.is-active) {
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--gl-text);
+  }
+
+  .gl-att-tab-btn.is-active {
+    background: #FFFFFF;
+    color: var(--gl-primary);
+    box-shadow: 0 2px 8px rgba(53, 119, 168, 0.14);
+  }
+
+  .gl-att-tab-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 22px;
+    height: 20px;
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+    background: #DCEBFA;
+    color: #24608F;
+  }
+
+  .gl-att-tab-btn.is-active .gl-att-tab-badge {
+    background: var(--gl-primary);
+    color: #FFFFFF;
+  }
+
+  .gl-att-time-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+  }
+
+  .gl-att-time-badge.is-ongoing {
+    background: #DCFCE7;
+    color: #166534;
+    border: 1px solid #86EFAC;
+  }
+
+  .gl-att-time-badge.is-today {
+    background: #E0F2FE;
+    color: #0369A1;
+    border: 1px solid #BAE6FD;
+  }
+
+  .gl-att-time-badge.is-upcoming {
+    background: #EEF2FF;
+    color: #3730A3;
+    border: 1px solid #C7D2FE;
+  }
+
+  .gl-att-time-badge.is-past {
+    background: #E2E8F0;
+    color: #64748B;
+    border: 1px solid #CBD5E1;
+  }
+
+  .gl-att-date-nav {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .gl-att-date-input {
+    height: 34px;
+    padding: 0 10px;
+    border-radius: 9px;
+    border: 1px solid var(--gl-border-strong);
+    background: #FFFFFF;
+    color: var(--gl-text);
+    font-size: 13px;
+    font-weight: 600;
+    outline: none;
+  }
+
+  .gl-att-date-input:focus {
+    border-color: var(--gl-accent);
+    box-shadow: 0 0 0 3px rgba(106, 170, 214, 0.22);
+  }
+
+  .gl-att-day-card {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 16px 20px;
+    border-radius: 12px;
+    border: 1px solid var(--gl-border);
+    background: #FFFFFF;
+    transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  }
+
+  .gl-att-day-card:hover {
+    border-color: #9CC7E7;
+    box-shadow: 0 6px 18px rgba(53, 119, 168, 0.08);
+  }
+
+  .gl-att-day-card.is-ongoing {
+    border-left: 4px solid #16A34A;
+    background: #FAFFFC;
+  }
+
+  .gl-att-day-card.is-upcoming {
+    border-left: 4px solid var(--gl-primary);
+  }
+
+  .gl-att-day-card.is-past {
+    border-left: 4px solid #94A3B8;
+    background: #F8FAFC;
+    opacity: 0.84;
+  }
+
   .gl-att-num {
     font-variant-numeric: tabular-nums;
   }
@@ -747,14 +915,47 @@ const getNameInitial = (fullName) => {
   return parts[parts.length - 1].charAt(0).toUpperCase();
 };
 
+const toLocalDateKey = (input) => {
+  const d = input instanceof Date ? input : new Date(input);
+  if (Number.isNaN(d.getTime())) return '';
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${y}-${m}-${day}`;
+};
+
+const shiftDateKey = (dateKey, deltaDays) => {
+  const [y, m, d] = dateKey.split('-').map(Number);
+  const dt = new Date(y, (m || 1) - 1, (d || 1) + deltaDays);
+  return toLocalDateKey(dt);
+};
+
+const getSessionTimeState = (sch, now = new Date()) => {
+  const start = new Date(sch.startTime);
+  const end = new Date(sch.endTime);
+  const nowMs = now.getTime();
+  const isToday = toLocalDateKey(start) === toLocalDateKey(now);
+  if (end.getTime() < nowMs) return { code: 'PAST', label: 'Đã qua', isToday };
+  if (start.getTime() <= nowMs && nowMs <= end.getTime()) {
+    return { code: 'ONGOING', label: 'Đang diễn ra', isToday: true };
+  }
+  if (isToday) return { code: 'TODAY_UPCOMING', label: 'Hôm nay', isToday: true };
+  return { code: 'UPCOMING', label: 'Sắp tới', isToday: false };
+};
+
 const TeacherAttendanceView = () => {
   const [schedules, setSchedules] = useState([]);
   const [loadingSchedules, setLoadingSchedules] = useState(true);
   const [listError, setListError] = useState('');
 
-  // Bộ lọc danh sách buổi học
+  // 2 Tab chính: 'today' (Buổi học trong ngày) | 'all' (Tất cả buổi lên lớp)
+  const [activeTab, setActiveTab] = useState('today');
+  const [selectedDateKey, setSelectedDateKey] = useState(() => toLocalDateKey(new Date()));
+
+  // Bộ lọc danh sách buổi học (Tab "Tất cả buổi lên lớp")
   const [selectedClassFilter, setSelectedClassFilter] = useState('ALL');
   const [statusFilter, setStatusFilter] = useState('ALL');
+  const [timeFilter, setTimeFilter] = useState('ALL'); // 'ALL' | 'UPCOMING_TODAY' | 'PAST'
 
   // State khi mở chi tiết 1 buổi học để điểm danh
   const [activeSchedule, setActiveSchedule] = useState(null);
@@ -1216,7 +1417,10 @@ const TeacherAttendanceView = () => {
       </div>
     );
   } else {
-    // CHẾ ĐỘ 1: DANH SÁCH BUỔI HỌC CẦN ĐIỂM DANH
+    // CHẾ ĐỘ 1: DANH SÁCH BUỔI HỌC CẦN ĐIỂM DANH (2 TAB: BUỔI HỌC TRONG NGÀY & TẤT CẢ BUỔI LÊN LỚP)
+    const now = new Date();
+    const todayKey = toLocalDateKey(now);
+
     const uniqueClasses = Array.from(
       new Map(
         schedules
@@ -1225,10 +1429,18 @@ const TeacherAttendanceView = () => {
       ).values()
     );
 
+    const todaySchedulesCount = schedules.filter(
+      (sch) => toLocalDateKey(sch.startTime) === todayKey
+    ).length;
+
+    const selectedDaySchedules = schedules
+      .filter((sch) => toLocalDateKey(sch.startTime) === selectedDateKey)
+      .sort((a, b) => new Date(a.startTime).getTime() - new Date(b.startTime).getTime());
+
     const confirmedTotal = schedules.filter((sch) => (sch._count?.attendances ?? 0) > 0).length;
     const pendingTotal = schedules.length - confirmedTotal;
 
-    const filteredSchedules = schedules.filter((sch) => {
+    const filteredAllSchedules = schedules.filter((sch) => {
       const matchClass =
         selectedClassFilter === 'ALL' || sch.class?.classId === selectedClassFilter;
       const isConfirmed = (sch._count?.attendances ?? 0) > 0;
@@ -1236,10 +1448,44 @@ const TeacherAttendanceView = () => {
         statusFilter === 'ALL' ||
         (statusFilter === 'CONFIRMED' && isConfirmed) ||
         (statusFilter === 'PENDING' && !isConfirmed);
-      return matchClass && matchStatus;
+      const timeState = getSessionTimeState(sch, now);
+      const matchTime =
+        timeFilter === 'ALL' ||
+        (timeFilter === 'PAST' && timeState.code === 'PAST') ||
+        (timeFilter === 'UPCOMING_TODAY' && timeState.code !== 'PAST');
+      return matchClass && matchStatus && matchTime;
     });
 
-    const hasActiveFilter = selectedClassFilter !== 'ALL' || statusFilter !== 'ALL';
+    const hasActiveFilter =
+      selectedClassFilter !== 'ALL' || statusFilter !== 'ALL' || timeFilter !== 'ALL';
+
+    const selectedDayLabel = (() => {
+      const [y, m, d] = selectedDateKey.split('-').map(Number);
+      const dt = new Date(y, (m || 1) - 1, d || 1);
+      const base = dt.toLocaleDateString('vi-VN', {
+        weekday: 'long',
+        day: '2-digit',
+        month: '2-digit',
+        year: 'numeric',
+      });
+      if (selectedDateKey === todayKey) return `Hôm nay — ${base}`;
+      if (selectedDateKey === shiftDateKey(todayKey, -1)) return `Hôm qua — ${base}`;
+      if (selectedDateKey === shiftDateKey(todayKey, 1)) return `Ngày mai — ${base}`;
+      return base;
+    })();
+
+    const renderTimeBadge = (timeState) => {
+      if (timeState.code === 'ONGOING') {
+        return <span className="gl-att-time-badge is-ongoing">● Đang diễn ra</span>;
+      }
+      if (timeState.code === 'TODAY_UPCOMING') {
+        return <span className="gl-att-time-badge is-today">Hôm nay</span>;
+      }
+      if (timeState.code === 'UPCOMING') {
+        return <span className="gl-att-time-badge is-upcoming">Sắp tới</span>;
+      }
+      return <span className="gl-att-time-badge is-past">Đã qua</span>;
+    };
 
     content = (
       <div className="gl-att-card">
@@ -1251,36 +1497,36 @@ const TeacherAttendanceView = () => {
             <div>
               <h5 className="gl-att-title">Điểm danh lớp học</h5>
               <div className="gl-att-subtitle">
-                Chọn buổi học theo lịch giảng dạy để thực hiện điểm danh và xác nhận chuyên cần
+                Điểm danh nhanh các buổi học trong ngày hoặc tra cứu toàn bộ lịch lên lớp
               </div>
             </div>
           </div>
 
-          <div className="d-flex flex-column flex-sm-row gap-2">
-            <select
-              className="form-select gl-att-select"
-              style={{ minWidth: '195px' }}
-              value={selectedClassFilter}
-              onChange={(e) => setSelectedClassFilter(e.target.value)}
+          {/* 2 Tab chính */}
+          <div className="gl-att-tabs align-self-start align-self-lg-center" role="tablist">
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'today'}
+              onClick={() => setActiveTab('today')}
+              className={`gl-att-tab-btn ${activeTab === 'today' ? 'is-active' : ''}`}
             >
-              <option value="ALL">Tất cả các lớp</option>
-              {uniqueClasses.map((cls) => (
-                <option key={cls.classId} value={cls.classId}>
-                  {cls.className} ({cls.classId})
-                </option>
-              ))}
-            </select>
+              <Icons.Calendar size={15} />
+              <span>Buổi học trong ngày</span>
+              <span className="gl-att-tab-badge">{todaySchedulesCount}</span>
+            </button>
 
-            <select
-              className="form-select gl-att-select"
-              style={{ minWidth: '175px' }}
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value)}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === 'all'}
+              onClick={() => setActiveTab('all')}
+              className={`gl-att-tab-btn ${activeTab === 'all' ? 'is-active' : ''}`}
             >
-              <option value="ALL">Tất cả trạng thái</option>
-              <option value="PENDING">Chưa điểm danh</option>
-              <option value="CONFIRMED">Đã điểm danh</option>
-            </select>
+              <Icons.BookOpen />
+              <span>Tất cả buổi lên lớp</span>
+              <span className="gl-att-tab-badge">{schedules.length}</span>
+            </button>
           </div>
         </div>
 
@@ -1290,8 +1536,8 @@ const TeacherAttendanceView = () => {
               <Icons.Calendar size={17} />
             </div>
             <div>
-              <div className="gl-att-stat-label">Tổng số buổi học</div>
-              <div className="gl-att-stat-value">{schedules.length}</div>
+              <div className="gl-att-stat-label">Buổi dạy hôm nay</div>
+              <div className="gl-att-stat-value">{todaySchedulesCount}</div>
             </div>
           </div>
 
@@ -1300,7 +1546,7 @@ const TeacherAttendanceView = () => {
               <Icons.CheckCircle />
             </div>
             <div>
-              <div className="gl-att-stat-label">Đã điểm danh</div>
+              <div className="gl-att-stat-label">Đã điểm danh (tổng)</div>
               <div className="gl-att-stat-value">{confirmedTotal}</div>
             </div>
           </div>
@@ -1310,7 +1556,7 @@ const TeacherAttendanceView = () => {
               <Icons.Pending />
             </div>
             <div>
-              <div className="gl-att-stat-label">Chưa điểm danh</div>
+              <div className="gl-att-stat-label">Chưa điểm danh (tổng)</div>
               <div className="gl-att-stat-value">{pendingTotal}</div>
             </div>
           </div>
@@ -1333,145 +1579,407 @@ const TeacherAttendanceView = () => {
           </div>
         )}
 
-        <div className="gl-att-toolbar d-flex flex-wrap justify-content-between align-items-center gap-2">
-          <div className="fw-semibold" style={{ fontSize: '13.5px', color: '#42607A' }}>
-            Hiển thị {filteredSchedules.length}/{schedules.length} buổi học
-          </div>
+        {/* ==================== TAB 1: BUỔI HỌC TRONG NGÀY ==================== */}
+        {activeTab === 'today' ? (
+          <>
+            <div className="gl-att-toolbar d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
+              <div>
+                <div className="fw-bold" style={{ fontSize: '14px', color: '#1F354D' }}>
+                  {selectedDayLabel}
+                </div>
+                <div style={{ fontSize: '12.5px', color: '#5F7991' }}>
+                  {selectedDaySchedules.length > 0
+                    ? `Có ${selectedDaySchedules.length} buổi lên lớp trong ngày này`
+                    : 'Không có buổi lên lớp nào trong ngày này'}
+                </div>
+              </div>
 
-          {hasActiveFilter && (
-            <button
-              type="button"
-              onClick={() => {
-                setSelectedClassFilter('ALL');
-                setStatusFilter('ALL');
-              }}
-              className="gl-att-btn-soft"
-              style={{ height: '30px', fontSize: '12.5px' }}
-            >
-              <Icons.Close />
-              Xóa bộ lọc
-            </button>
-          )}
-        </div>
+              <div className="gl-att-date-nav">
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey(shiftDateKey(selectedDateKey, -1))}
+                  className="gl-att-btn-soft"
+                  style={{ height: '34px', padding: '0 10px' }}
+                >
+                  ← Ngày trước
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey(todayKey)}
+                  className={
+                    selectedDateKey === todayKey
+                      ? 'gl-att-btn-primary is-sm'
+                      : 'gl-att-btn-soft'
+                  }
+                  style={{ height: '34px' }}
+                >
+                  Hôm nay
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedDateKey(shiftDateKey(selectedDateKey, 1))}
+                  className="gl-att-btn-soft"
+                  style={{ height: '34px', padding: '0 10px' }}
+                >
+                  Ngày sau →
+                </button>
+                <input
+                  type="date"
+                  className="gl-att-date-input"
+                  value={selectedDateKey}
+                  onChange={(e) => {
+                    if (e.target.value) setSelectedDateKey(e.target.value);
+                  }}
+                  aria-label="Chọn ngày xem buổi học"
+                />
+              </div>
+            </div>
 
-        <div className="table-responsive">
-          <table className="gl-att-table">
-            <thead>
-              <tr>
-                <th className="ps-4" style={{ width: '58px' }}>STT</th>
-                <th>Ngày học</th>
-                <th>Ca học</th>
-                <th>Lớp học</th>
-                <th>Nội dung bài học</th>
-                <th>Phòng</th>
-                <th>Trạng thái</th>
-                <th className="text-end pe-4">Thao tác</th>
-              </tr>
-            </thead>
-            <tbody>
-              {filteredSchedules.length === 0 ? (
-                <tr>
-                  <td colSpan="8">
-                    <div className="gl-att-empty">
-                      <div className="gl-att-empty-icon">
-                        <Icons.Calendar size={22} />
-                      </div>
-                      <div className="fw-semibold mb-1" style={{ color: '#1F354D' }}>
-                        Chưa có buổi học nào phù hợp
-                      </div>
-                      <div style={{ fontSize: '13px' }}>
-                        {hasActiveFilter
-                          ? 'Thử thay đổi bộ lọc lớp học hoặc trạng thái điểm danh.'
-                          : 'Các buổi học theo lịch giảng dạy sẽ xuất hiện tại đây.'}
-                      </div>
-                    </div>
-                  </td>
-                </tr>
+            <div className="p-4">
+              {selectedDaySchedules.length === 0 ? (
+                <div className="gl-att-empty" style={{ padding: '32px 16px' }}>
+                  <div className="gl-att-empty-icon">
+                    <Icons.Calendar size={22} />
+                  </div>
+                  <div className="fw-semibold mb-1" style={{ color: '#1F354D' }}>
+                    Không có buổi dạy nào trong ngày {selectedDateKey.split('-').reverse().join('/')}
+                  </div>
+                  <div className="mb-3" style={{ fontSize: '13px' }}>
+                    Bạn có thể chuyển sang ngày khác ở thanh trên hoặc xem toàn bộ lịch giảng dạy.
+                  </div>
+                  <div className="d-flex justify-content-center gap-2 flex-wrap">
+                    {selectedDateKey !== todayKey && (
+                      <button
+                        type="button"
+                        onClick={() => setSelectedDateKey(todayKey)}
+                        className="gl-att-btn-soft is-md"
+                      >
+                        Về hôm nay
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      onClick={() => setActiveTab('all')}
+                      className="gl-att-btn-primary"
+                    >
+                      Xem tất cả buổi lên lớp ({schedules.length})
+                    </button>
+                  </div>
+                </div>
               ) : (
-                filteredSchedules.map((sch, index) => {
-                  const recordedCount = sch._count?.attendances ?? 0;
-                  const totalStudents = sch.class?._count?.enrollments ?? 0;
-                  const isConfirmed = recordedCount > 0;
-                  const isRowLoading = loadingScheduleId === sch.scheduleId;
+                <div className="d-flex flex-column gap-3">
+                  {selectedDaySchedules.map((sch) => {
+                    const recordedCount = sch._count?.attendances ?? 0;
+                    const totalStudents = sch.class?._count?.enrollments ?? 0;
+                    const isConfirmed = recordedCount > 0;
+                    const isRowLoading = loadingScheduleId === sch.scheduleId;
+                    const timeState = getSessionTimeState(sch, now);
+                    const cardToneClass =
+                      timeState.code === 'ONGOING'
+                        ? 'is-ongoing'
+                        : timeState.code === 'PAST'
+                        ? 'is-past'
+                        : 'is-upcoming';
 
-                  return (
-                    <tr key={sch.scheduleId}>
-                      <td className="ps-4 gl-att-num" style={{ color: '#7D9AB4' }}>
-                        {index + 1}
-                      </td>
-                      <td className="gl-att-num fw-semibold" style={{ whiteSpace: 'nowrap' }}>
-                        {formatDate(sch.startTime)}
-                      </td>
-                      <td className="gl-att-num" style={{ color: '#4E6B86', whiteSpace: 'nowrap' }}>
-                        <span className="d-inline-flex align-items-center gap-1">
-                          <Icons.Clock />
-                          {formatTimeRange(sch.startTime, sch.endTime)}
-                        </span>
-                      </td>
-                      <td>
-                        <div className="d-flex flex-wrap align-items-center gap-2">
-                          <span className="fw-semibold">{sch.class?.className}</span>
-                          {sch.class?.classId && (
-                            <span className="gl-att-code-pill">{sch.class.classId}</span>
-                          )}
+                    return (
+                      <div key={sch.scheduleId} className={`gl-att-day-card ${cardToneClass}`}>
+                        <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-3">
+                          <div className="d-flex flex-column gap-2">
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                              <span
+                                className="fw-bold"
+                                style={{
+                                  fontSize: '16px',
+                                  color: timeState.code === 'PAST' ? '#475569' : '#1F354D',
+                                }}
+                              >
+                                {sch.class?.className}
+                              </span>
+                              {sch.class?.classId && (
+                                <span className="gl-att-code-pill">{sch.class.classId}</span>
+                              )}
+                              {renderTimeBadge(timeState)}
+                              <span
+                                className={`gl-att-status ${
+                                  isConfirmed ? 'is-confirmed' : 'is-pending'
+                                }`}
+                              >
+                                <span
+                                  className="gl-att-status-dot"
+                                  style={{ backgroundColor: isConfirmed ? '#22A06B' : '#8296A8' }}
+                                />
+                                {isConfirmed
+                                  ? `Đã điểm danh (${recordedCount}/${totalStudents})`
+                                  : `Chưa điểm danh (0/${totalStudents})`}
+                              </span>
+                            </div>
+
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                              <span className="gl-att-meta-chip">
+                                <Icons.Clock />
+                                <strong>{formatTimeRange(sch.startTime, sch.endTime)}</strong>
+                              </span>
+                              {sch.room && (
+                                <span className="gl-att-meta-chip">
+                                  <Icons.MapPin />
+                                  {sch.room}
+                                </span>
+                              )}
+                              <span className="gl-att-meta-chip">
+                                <Icons.BookOpen />
+                                {sch.lessonTopic || 'Chưa cập nhật nội dung buổi học'}
+                              </span>
+                            </div>
+                          </div>
+
+                          <button
+                            type="button"
+                            disabled={loadingScheduleId !== null}
+                            onClick={() => handleOpenSchedule(sch.scheduleId)}
+                            className={
+                              isConfirmed ? 'gl-att-btn-soft is-md' : 'gl-att-btn-primary'
+                            }
+                          >
+                            {isRowLoading ? (
+                              <>
+                                <span className="gl-att-spinner" />
+                                Đang tải...
+                              </>
+                            ) : isConfirmed ? (
+                              'Xem / Sửa điểm danh'
+                            ) : (
+                              'Bắt đầu điểm danh'
+                            )}
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </>
+        ) : (
+          /* ==================== TAB 2: TẤT CẢ BUỔI LÊN LỚP ==================== */
+          <>
+            <div className="gl-att-toolbar d-flex flex-column flex-lg-row justify-content-between align-items-lg-center gap-2">
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <span className="fw-semibold" style={{ fontSize: '13.5px', color: '#42607A' }}>
+                  Hiển thị {filteredAllSchedules.length}/{schedules.length} buổi học
+                </span>
+                <span className="text-secondary" style={{ fontSize: '12px' }}>
+                  (Buổi đã qua hiển thị màu dịu)
+                </span>
+              </div>
+
+              <div className="d-flex flex-wrap align-items-center gap-2">
+                <select
+                  className="form-select gl-att-select"
+                  style={{ width: 'auto', minWidth: '185px' }}
+                  value={selectedClassFilter}
+                  onChange={(e) => setSelectedClassFilter(e.target.value)}
+                >
+                  <option value="ALL">Tất cả các lớp</option>
+                  {uniqueClasses.map((cls) => (
+                    <option key={cls.classId} value={cls.classId}>
+                      {cls.className} ({cls.classId})
+                    </option>
+                  ))}
+                </select>
+
+                <select
+                  className="form-select gl-att-select"
+                  style={{ width: 'auto', minWidth: '165px' }}
+                  value={timeFilter}
+                  onChange={(e) => setTimeFilter(e.target.value)}
+                >
+                  <option value="ALL">Mọi thời điểm</option>
+                  <option value="UPCOMING_TODAY">Hôm nay & Sắp tới</option>
+                  <option value="PAST">Buổi đã qua</option>
+                </select>
+
+                <select
+                  className="form-select gl-att-select"
+                  style={{ width: 'auto', minWidth: '160px' }}
+                  value={statusFilter}
+                  onChange={(e) => setStatusFilter(e.target.value)}
+                >
+                  <option value="ALL">Tất cả trạng thái</option>
+                  <option value="PENDING">Chưa điểm danh</option>
+                  <option value="CONFIRMED">Đã điểm danh</option>
+                </select>
+
+                {hasActiveFilter && (
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setSelectedClassFilter('ALL');
+                      setStatusFilter('ALL');
+                      setTimeFilter('ALL');
+                    }}
+                    className="gl-att-btn-soft"
+                    style={{ height: '36px', fontSize: '12.5px' }}
+                  >
+                    <Icons.Close />
+                    Xóa lọc
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <div className="table-responsive">
+              <table className="gl-att-table">
+                <thead>
+                  <tr>
+                    <th className="ps-4" style={{ width: '58px' }}>STT</th>
+                    <th>Ngày học</th>
+                    <th>Ca học</th>
+                    <th>Lớp học</th>
+                    <th>Nội dung bài học</th>
+                    <th>Phòng</th>
+                    <th>Trạng thái</th>
+                    <th className="text-end pe-4">Thao tác</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {filteredAllSchedules.length === 0 ? (
+                    <tr>
+                      <td colSpan="8">
+                        <div className="gl-att-empty">
+                          <div className="gl-att-empty-icon">
+                            <Icons.Calendar size={22} />
+                          </div>
+                          <div className="fw-semibold mb-1" style={{ color: '#1F354D' }}>
+                            Chưa có buổi học nào phù hợp
+                          </div>
+                          <div style={{ fontSize: '13px' }}>
+                            {hasActiveFilter
+                              ? 'Thử thay đổi bộ lọc lớp học, thời điểm hoặc trạng thái điểm danh.'
+                              : 'Các buổi học theo lịch giảng dạy sẽ xuất hiện tại đây.'}
+                          </div>
                         </div>
                       </td>
-                      <td style={{ color: sch.lessonTopic ? '#1F354D' : '#8BA4BA' }}>
-                        {sch.lessonTopic || 'Chưa cập nhật'}
-                      </td>
-                      <td>
-                        {sch.room ? (
-                          <span className="gl-att-room-pill">
-                            <Icons.MapPin />
-                            {sch.room}
-                          </span>
-                        ) : (
-                          <span style={{ color: '#8BA4BA' }}>—</span>
-                        )}
-                      </td>
-                      <td>
-                        <span
-                          className={`gl-att-status ${
-                            isConfirmed ? 'is-confirmed' : 'is-pending'
-                          }`}
-                        >
-                          <span
-                            className="gl-att-status-dot"
-                            style={{ backgroundColor: isConfirmed ? '#22A06B' : '#8296A8' }}
-                          />
-                          {isConfirmed
-                            ? `Đã điểm danh (${recordedCount}/${totalStudents})`
-                            : 'Chưa điểm danh'}
-                        </span>
-                      </td>
-                      <td className="text-end pe-4">
-                        <button
-                          type="button"
-                          disabled={loadingScheduleId !== null}
-                          onClick={() => handleOpenSchedule(sch.scheduleId)}
-                          className={
-                            isConfirmed ? 'gl-att-btn-soft' : 'gl-att-btn-primary is-sm'
-                          }
-                        >
-                          {isRowLoading ? (
-                            <>
-                              <span className="gl-att-spinner" />
-                              Đang tải...
-                            </>
-                          ) : isConfirmed ? (
-                            'Xem / Sửa'
-                          ) : (
-                            'Điểm danh'
-                          )}
-                        </button>
-                      </td>
                     </tr>
-                  );
-                })
-              )}
-            </tbody>
-          </table>
-        </div>
+                  ) : (
+                    filteredAllSchedules.map((sch, index) => {
+                      const recordedCount = sch._count?.attendances ?? 0;
+                      const totalStudents = sch.class?._count?.enrollments ?? 0;
+                      const isConfirmed = recordedCount > 0;
+                      const isRowLoading = loadingScheduleId === sch.scheduleId;
+                      const timeState = getSessionTimeState(sch, now);
+                      const isPast = timeState.code === 'PAST';
+                      const rowClass = isPast
+                        ? 'is-past-row'
+                        : timeState.isToday
+                        ? 'is-today-row'
+                        : '';
+
+                      return (
+                        <tr key={sch.scheduleId} className={rowClass}>
+                          <td className="ps-4 gl-att-num" style={{ color: '#7D9AB4' }}>
+                            {index + 1}
+                          </td>
+                          <td className="gl-att-num" style={{ whiteSpace: 'nowrap' }}>
+                            <div className="d-flex flex-column align-items-start gap-1">
+                              <span className={isPast ? 'fw-medium' : 'fw-semibold'}>
+                                {formatDate(sch.startTime)}
+                              </span>
+                              {renderTimeBadge(timeState)}
+                            </div>
+                          </td>
+                          <td
+                            className="gl-att-num"
+                            style={{ color: isPast ? '#64748B' : '#4E6B86', whiteSpace: 'nowrap' }}
+                          >
+                            <span className="d-inline-flex align-items-center gap-1">
+                              <Icons.Clock />
+                              {formatTimeRange(sch.startTime, sch.endTime)}
+                            </span>
+                          </td>
+                          <td>
+                            <div className="d-flex flex-wrap align-items-center gap-2">
+                              <span className={isPast ? 'fw-medium' : 'fw-semibold'}>
+                                {sch.class?.className}
+                              </span>
+                              {sch.class?.classId && (
+                                <span
+                                  className="gl-att-code-pill"
+                                  style={
+                                    isPast
+                                      ? {
+                                          backgroundColor: '#E2E8F0',
+                                          color: '#64748B',
+                                          borderColor: '#CBD5E1',
+                                        }
+                                      : undefined
+                                  }
+                                >
+                                  {sch.class.classId}
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td style={{ color: isPast ? '#64748B' : sch.lessonTopic ? '#1F354D' : '#8BA4BA' }}>
+                            {sch.lessonTopic || 'Chưa cập nhật'}
+                          </td>
+                          <td>
+                            {sch.room ? (
+                              <span className="gl-att-room-pill">
+                                <Icons.MapPin />
+                                {sch.room}
+                              </span>
+                            ) : (
+                              <span style={{ color: '#8BA4BA' }}>—</span>
+                            )}
+                          </td>
+                          <td>
+                            <span
+                              className={`gl-att-status ${
+                                isConfirmed ? 'is-confirmed' : 'is-pending'
+                              }`}
+                              style={isPast ? { opacity: 0.82 } : undefined}
+                            >
+                              <span
+                                className="gl-att-status-dot"
+                                style={{ backgroundColor: isConfirmed ? '#22A06B' : '#8296A8' }}
+                              />
+                              {isConfirmed
+                                ? `Đã điểm danh (${recordedCount}/${totalStudents})`
+                                : 'Chưa điểm danh'}
+                            </span>
+                          </td>
+                          <td className="text-end pe-4">
+                            <button
+                              type="button"
+                              disabled={loadingScheduleId !== null}
+                              onClick={() => handleOpenSchedule(sch.scheduleId)}
+                              className={
+                                isConfirmed || isPast
+                                  ? 'gl-att-btn-soft'
+                                  : 'gl-att-btn-primary is-sm'
+                              }
+                            >
+                              {isRowLoading ? (
+                                <>
+                                  <span className="gl-att-spinner" />
+                                  Đang tải...
+                                </>
+                              ) : isConfirmed ? (
+                                'Xem / Sửa'
+                              ) : (
+                                'Điểm danh'
+                              )}
+                            </button>
+                          </td>
+                        </tr>
+                      );
+                    })
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </>
+        )}
       </div>
     );
   }

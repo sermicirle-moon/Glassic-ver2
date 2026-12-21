@@ -7,3 +7,4 @@ client/.next
 *.crt
 *.pem
 *-secret.yaml
+graphify-out/
