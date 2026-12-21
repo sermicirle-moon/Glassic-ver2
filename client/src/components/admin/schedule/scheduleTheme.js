@@ -74,6 +74,16 @@ export const CLASS_PALETTES = [
   }
 ];
 
+export const PAST_SCHEDULE_THEME = {
+  name: 'past',
+  border: '#94a3b8',       // Slate 400
+  bg: '#f1f5f9',           // Slate 100
+  text: '#64748b',         // Slate 500
+  timeBg: '#e2e8f0',       // Slate 200
+  timeText: '#64748b',     // Slate 500
+  subText: '#94a3b8'
+};
+
 export const getClassTheme = (classId = '') => {
   if (!classId) return CLASS_PALETTES[0];
   let hash = 0;
@@ -83,6 +93,39 @@ export const getClassTheme = (classId = '') => {
   }
   const index = Math.abs(hash) % CLASS_PALETTES.length;
   return CLASS_PALETTES[index];
+};
+
+/**
+ * Xác định trạng thái thời gian của một buổi học so với thời điểm hiện tại:
+ * - 'PAST': buổi học đã kết thúc (endTime < now)
+ * - 'ONGOING': buổi học đang diễn ra (startTime <= now <= endTime)
+ * - 'UPCOMING': buổi học sắp diễn ra (startTime > now)
+ */
+export const getScheduleTimeStatus = (startIso, endIso, now = new Date()) => {
+  if (!startIso || !endIso) return 'UPCOMING';
+  const nowMs = now.getTime();
+  const startMs = new Date(startIso).getTime();
+  const endMs = new Date(endIso).getTime();
+  if (Number.isNaN(startMs) || Number.isNaN(endMs)) return 'UPCOMING';
+  if (endMs < nowMs) return 'PAST';
+  if (startMs <= nowMs && nowMs <= endMs) return 'ONGOING';
+  return 'UPCOMING';
+};
+
+export const getScheduleCardTheme = (schedule, now = new Date()) => {
+  const timeStatus = getScheduleTimeStatus(schedule?.startTime, schedule?.endTime, now);
+  if (timeStatus === 'PAST') {
+    return { theme: PAST_SCHEDULE_THEME, timeStatus };
+  }
+  return { theme: getClassTheme(schedule?.classId), timeStatus };
+};
+
+export const formatRoomLabel = (room) => {
+  if (!room) return '';
+  const trimmed = String(room).trim();
+  if (!trimmed) return '';
+  if (/^(p\.|phòng|lab)/i.test(trimmed)) return trimmed;
+  return `P.${trimmed}`;
 };
 
 export const pad = (n) => String(n).padStart(2, '0');

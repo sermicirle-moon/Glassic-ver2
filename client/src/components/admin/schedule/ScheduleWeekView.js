@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
-  getClassTheme,
+  getScheduleCardTheme,
   formatTimeShort,
   formatDuration,
+  formatRoomLabel,
   layoutDayEvents,
   pad
 } from './scheduleTheme';
@@ -213,9 +214,12 @@ const ScheduleWeekView = ({
 
               {/* Render CÁC KHỐI BUỔI HỌC LIÊN TỤC TRẢI DÀI CHÍNH XÁC THEO THỜI GIAN */}
               {laidOutEvents.map((s) => {
-                const theme = getClassTheme(s.classId);
+                const { theme, timeStatus } = getScheduleCardTheme(s);
+                const isPast = timeStatus === 'PAST';
+                const isOngoing = timeStatus === 'ONGOING';
                 const durationStr = formatDuration(s.startTime, s.endTime);
                 const isShort = s.height < 52;
+                const roomLabel = formatRoomLabel(s.room);
 
                 return (
                   <div
@@ -235,17 +239,22 @@ const ScheduleWeekView = ({
                       width: `calc(${s.widthPercent}% - 4px)`,
                       backgroundColor: theme.bg,
                       borderLeft: `3.5px solid ${theme.border}`,
-                      borderTop: `1px solid ${theme.border}35`,
-                      borderRight: `1px solid ${theme.border}35`,
-                      borderBottom: `1px solid ${theme.border}35`,
+                      borderTop: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
+                      borderRight: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
+                      borderBottom: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
                       color: theme.text,
-                      zIndex: 3,
+                      opacity: isPast ? 0.76 : 1,
+                      zIndex: isOngoing ? 4 : 3,
                       cursor: 'grab',
                       overflow: 'hidden',
-                      boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                      boxShadow: isOngoing
+                        ? `0 0 0 2px ${theme.border}30, 0 4px 10px rgba(0,0,0,0.08)`
+                        : isPast
+                        ? 'none'
+                        : '0 1px 3px rgba(0,0,0,0.06)',
                       transition: 'transform 0.1s ease, box-shadow 0.1s ease'
                     }}
-                    title={`Lớp: ${s.className}\nKhung giờ: ${formatTimeShort(s.startTime)} - ${formatTimeShort(s.endTime)} (${durationStr})\nGiáo viên: ${s.homeroomTeacherName || 'Chưa gán'}\nPhòng: ${s.room || 'Chưa xếp'}\nKéo thả để dời giờ. Bấm để sửa hoặc xóa.`}
+                    title={`Lớp: ${s.className}${isPast ? ' (Đã qua)' : isOngoing ? ' (Đang diễn ra)' : ''}\nKhung giờ: ${formatTimeShort(s.startTime)} - ${formatTimeShort(s.endTime)} (${durationStr})\nGiáo viên: ${s.homeroomTeacherName || 'Chưa gán'}\nPhòng: ${roomLabel || 'Chưa xếp'}\nKéo thả để dời giờ. Bấm để sửa hoặc xóa.`}
                   >
                     {/* Hàng tiêu đề với tên lớp và khung giờ chính xác */}
                     <div className="d-flex justify-content-between align-items-center gap-1">
@@ -256,8 +265,8 @@ const ScheduleWeekView = ({
                         className="px-1 rounded-1 font-monospace fw-semibold"
                         style={{
                           fontSize: '9.5px',
-                          backgroundColor: theme.timeBg,
-                          color: theme.timeText,
+                          backgroundColor: isOngoing ? theme.border : theme.timeBg,
+                          color: isOngoing ? '#ffffff' : theme.timeText,
                           whiteSpace: 'nowrap'
                         }}
                       >
@@ -269,21 +278,19 @@ const ScheduleWeekView = ({
                     {!isShort && (
                       <div
                         className="d-flex justify-content-between align-items-center mt-1"
-                        style={{ fontSize: '10px', opacity: 0.9 }}
+                        style={{ fontSize: '10px', opacity: isPast ? 0.8 : 0.9 }}
                       >
                         <span className="text-truncate">
-                          {s.room ? `P.${s.room}` : ''}
-                          {s.room && s.homeroomTeacherName ? ' | ' : ''}
+                          {roomLabel}
+                          {roomLabel && s.homeroomTeacherName ? ' | ' : ''}
                           {s.homeroomTeacherName ? s.homeroomTeacherName : ''}
                         </span>
-                        {durationStr && (
-                          <span
-                            className="font-monospace opacity-75 ms-1"
-                            style={{ fontSize: '9px', whiteSpace: 'nowrap' }}
-                          >
-                            {durationStr}
-                          </span>
-                        )}
+                        <span
+                          className="font-monospace opacity-75 ms-1"
+                          style={{ fontSize: '9px', whiteSpace: 'nowrap' }}
+                        >
+                          {isPast ? 'Đã qua' : isOngoing ? 'Đang học' : durationStr}
+                        </span>
                       </div>
                     )}
 

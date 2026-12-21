@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import {
-  getClassTheme,
+  getScheduleCardTheme,
   formatTimeShort,
   formatDuration,
+  formatRoomLabel,
   layoutDayEvents,
   pad
 } from './scheduleTheme';
@@ -161,9 +162,12 @@ const ScheduleDayView = ({
 
           {/* Render CÁC KHỐI CA HỌC LIÊN TỤC TRẢI DÀI CHÍNH XÁC (ví dụ 8h30 - 10h15 là 1 khối duy nhất) */}
           {laidOutEvents.map((s) => {
-            const theme = getClassTheme(s.classId);
+            const { theme, timeStatus } = getScheduleCardTheme(s);
+            const isPast = timeStatus === 'PAST';
+            const isOngoing = timeStatus === 'ONGOING';
             const durationStr = formatDuration(s.startTime, s.endTime);
             const isShort = s.height < 56;
+            const roomLabel = formatRoomLabel(s.room);
 
             return (
               <div
@@ -183,23 +187,56 @@ const ScheduleDayView = ({
                   width: `calc(${s.widthPercent}% - 8px)`,
                   backgroundColor: theme.bg,
                   borderLeft: `4px solid ${theme.border}`,
-                  borderTop: `1px solid ${theme.border}35`,
-                  borderRight: `1px solid ${theme.border}35`,
-                  borderBottom: `1px solid ${theme.border}35`,
+                  borderTop: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
+                  borderRight: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
+                  borderBottom: `1px solid ${isOngoing ? theme.border : `${theme.border}35`}`,
                   color: theme.text,
-                  zIndex: 3,
+                  opacity: isPast ? 0.78 : 1,
+                  zIndex: isOngoing ? 4 : 3,
                   cursor: 'grab',
                   overflow: 'hidden',
-                  boxShadow: '0 1px 3px rgba(0,0,0,0.06)',
+                  boxShadow: isOngoing
+                    ? `0 0 0 2px ${theme.border}30, 0 4px 12px rgba(0,0,0,0.08)`
+                    : isPast
+                    ? 'none'
+                    : '0 1px 3px rgba(0,0,0,0.06)',
                   transition: 'transform 0.1s ease, box-shadow 0.1s ease'
                 }}
-                title={`Lớp: ${s.className}\nKhung giờ: ${formatTimeShort(s.startTime)} - ${formatTimeShort(s.endTime)} (${durationStr})\nGiáo viên: ${s.homeroomTeacherName || 'Chưa gán'}\nPhòng: ${s.room || 'Chưa xếp'}\nKéo thả để dời giờ. Bấm để sửa hoặc xóa.`}
+                title={`Lớp: ${s.className}${isPast ? ' (Đã qua)' : isOngoing ? ' (Đang diễn ra)' : ''}\nKhung giờ: ${formatTimeShort(s.startTime)} - ${formatTimeShort(s.endTime)} (${durationStr})\nGiáo viên: ${s.homeroomTeacherName || 'Chưa gán'}\nPhòng: ${roomLabel || 'Chưa xếp'}\nKéo thả để dời giờ. Bấm để sửa hoặc xóa.`}
               >
                 {/* Tiêu đề lớp và huy hiệu thời gian chính xác */}
-                <div className="d-flex justify-content-between align-items-center mb-1">
-                  <span className="fw-bold" style={{ fontSize: '13px' }}>
-                    {s.className}
-                  </span>
+                <div className="d-flex justify-content-between align-items-center gap-2 mb-1">
+                  <div className="d-flex align-items-center gap-1 text-truncate">
+                    <span className="fw-bold text-truncate" style={{ fontSize: '13px' }}>
+                      {s.className}
+                    </span>
+                    {isPast && (
+                      <span
+                        className="px-1 rounded-1 fw-medium"
+                        style={{
+                          fontSize: '10px',
+                          backgroundColor: '#e2e8f0',
+                          color: '#64748b',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        Đã qua
+                      </span>
+                    )}
+                    {isOngoing && (
+                      <span
+                        className="px-1 rounded-1 fw-semibold"
+                        style={{
+                          fontSize: '10px',
+                          backgroundColor: theme.border,
+                          color: '#ffffff',
+                          whiteSpace: 'nowrap'
+                        }}
+                      >
+                        Đang diễn ra
+                      </span>
+                    )}
+                  </div>
                   <span
                     className="px-2 py-0.5 rounded-1 font-monospace fw-semibold"
                     style={{
@@ -215,13 +252,13 @@ const ScheduleDayView = ({
 
                 {/* Thông tin chi tiết giáo viên, phòng học và thời lượng */}
                 {!isShort && (
-                  <div className="small" style={{ fontSize: '11.5px', opacity: 0.9 }}>
+                  <div className="small" style={{ fontSize: '11.5px', opacity: isPast ? 0.85 : 0.9 }}>
                     <div className="d-flex justify-content-between align-items-center">
                       <span>
                         GV: <strong>{s.homeroomTeacherName || 'Chưa phân công'}</strong>
-                        {s.room && (
+                        {roomLabel && (
                           <span className="ms-2">
-                            | Phòng: <strong>{s.room}</strong>
+                            | Phòng: <strong>{roomLabel}</strong>
                           </span>
                         )}
                       </span>

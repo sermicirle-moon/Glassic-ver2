@@ -222,8 +222,18 @@ const StudentScheduleView = ({ activeClass }) => {
 
       {/* Footer ghi chú */}
       <div className="p-3 border-top bg-light text-secondary small d-flex flex-wrap justify-content-between align-items-center gap-2">
-        <div style={{ fontSize: '12px' }}>
-          💡 Bấm vào một buổi học trên bảng để xem chi tiết thông tin phòng học và giáo viên giảng dạy.
+        <div className="d-flex flex-wrap align-items-center gap-3" style={{ fontSize: '12px' }}>
+          <span>Bấm vào một buổi học trên bảng để xem chi tiết phòng học và giáo viên giảng dạy.</span>
+          <span className="d-inline-flex align-items-center gap-2">
+            <span className="d-inline-flex align-items-center gap-1">
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#2563eb', display: 'inline-block' }} />
+              Sắp tới / Đang học
+            </span>
+            <span className="d-inline-flex align-items-center gap-1">
+              <span style={{ width: '10px', height: '10px', borderRadius: '2px', backgroundColor: '#94a3b8', display: 'inline-block' }} />
+              Đã qua
+            </span>
+          </span>
         </div>
         <div className="font-monospace text-muted" style={{ fontSize: '11px' }}>
           Tổng cộng: {schedules.length} buổi học
