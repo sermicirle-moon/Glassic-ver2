@@ -23,12 +23,40 @@ const POST_CATEGORY_LABELS = {
   ASSIGNMENT: { label: 'Bài tập', cls: 'text-bg-warning' },
 };
 
+const getRiskQuickAction = (feature) => {
+  if (feature === 'weighted_average_score') {
+    return { tab: 'grades', label: 'Xem bảng điểm' };
+  }
+  if (
+    [
+      'submission_rate',
+      'missing_submission_count',
+      'avg_days_late',
+      'late_submission_count',
+      'late_submission_rate',
+    ].includes(feature)
+  ) {
+    return { tab: 'posts', label: 'Xem bài tập' };
+  }
+  if (
+    feature === 'active_weeks' ||
+    feature === 'total_clicks' ||
+    feature === 'avg_clicks_active_week' ||
+    /^week_\d+_clicks$/.test(feature || '')
+  ) {
+    return { tab: 'posts', label: 'Mở tài liệu' };
+  }
+  return null;
+};
+
 const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveTab }) => {
   const [schedules, setSchedules] = useState([]);
   const [loadingSchedule, setLoadingSchedule] = useState(false);
   const [gradeSummary, setGradeSummary] = useState({ overallAverage: null, gradedClasses: 0, totalClasses: 0 });
   const [recentPosts, setRecentPosts] = useState([]);
   const [invoices, setInvoices] = useState([]);
+  const [riskData, setRiskData] = useState(null);
+  const [showRiskDetail, setShowRiskDetail] = useState(false);
 
   useEffect(() => {
     const fetchSchedules = async () => {
@@ -50,6 +78,38 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
     };
 
     fetchSchedules();
+  }, [activeClass?.classId]);
+
+  // Tải cảnh báo rủi ro học tập từ mô hình XGBoost + TreeSHAP theo lớp đang xem
+  useEffect(() => {
+    if (!activeClass?.classId) {
+      setRiskData(null);
+      setShowRiskDetail(false);
+      return;
+    }
+
+    let active = true;
+    setRiskData(null);
+    setShowRiskDetail(false);
+
+    axios
+      .get(`/api/users/students/me/classes/${activeClass.classId}/risk-warning`)
+      .then((res) => {
+        if (!active) return;
+        const data = res.data || null;
+        setRiskData(data);
+        if (data?.available && data?.studentNotification?.sendWarning) {
+          setShowRiskDetail(true);
+        }
+      })
+      .catch((err) => {
+        // Không làm gián đoạn trang tổng quan nếu dịch vụ ML đang tắt
+        console.warn('Không tải được cảnh báo học tập:', err?.message);
+      });
+
+    return () => {
+      active = false;
+    };
   }, [activeClass?.classId]);
 
   useEffect(() => {
@@ -101,9 +161,15 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
   const pendingInvoices = invoices.filter((inv) => inv.status === 'PENDING_CONFIRMATION');
   const unpaidTotal = unpaidInvoices.reduce((sum, inv) => sum + (inv.amount || 0), 0);
 
+  // Dữ liệu thông báo từ mô hình ML (chỉ hiển thị khi backend trả available = true)
+  const riskNotification = riskData?.available ? riskData?.studentNotification : null;
+  const hasRiskWarning = Boolean(riskNotification?.sendWarning);
+  const isHighRisk = riskData?.riskLevel === 'HIGH';
+  const riskItems = riskNotification?.items || [];
+
   return (
     <div className="d-flex flex-column gap-3">
-      {/* Thẻ chào mừng & Thông tin học sinh */}
+      {/* Thẻ chào mừng, Thông tin học sinh & Cảnh báo học tập (ML TreeSHAP) */}
       <div className="card border rounded-1 p-3 bg-white">
         <div className="d-flex flex-column flex-md-row justify-content-between align-items-md-center gap-2">
           <div>
@@ -115,7 +181,26 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
               <code className="text-dark bg-light px-1 border rounded-1">{student?.userId}</code>
             </div>
           </div>
-          <div className="d-flex align-items-center gap-2">
+          <div className="d-flex flex-wrap align-items-center gap-2">
+            {riskNotification && (
+              hasRiskWarning ? (
+                <button
+                  type="button"
+                  onClick={() => setShowRiskDetail((prev) => !prev)}
+                  className={`btn btn-sm rounded-1 px-2 py-1 ${isHighRisk ? 'btn-danger' : 'btn-warning text-dark'}`}
+                  style={{ fontSize: '12px' }}
+                >
+                  {isHighRisk ? 'Cảnh báo học tập' : 'Cần chú ý tiến độ'}: {riskData.failProbability}% {showRiskDetail ? '▴' : '▾'}
+                </button>
+              ) : (
+                <span
+                  className="badge text-bg-success rounded-1 fw-normal px-2 py-1"
+                  style={{ fontSize: '12px' }}
+                >
+                  Tiến độ ổn định ({riskData.failProbability}% rủi ro)
+                </span>
+              )
+            )}
             {unpaidInvoices.length > 0 && (
               <button
                 type="button"
@@ -131,6 +216,94 @@ const StudentOverviewView = ({ student, activeClass, attendance = [], setActiveT
             </span>
           </div>
         </div>
+
+        {/* Chi tiết cảnh báo sớm mở ngay trong thẻ chào mừng */}
+        {hasRiskWarning && showRiskDetail && (
+          <div className="mt-3 pt-3 border-top">
+            <div
+              className="rounded-1 p-3"
+              role="alert"
+              style={{
+                backgroundColor: isHighRisk ? '#fff5f5' : '#fff9f0',
+                border: `1px solid ${isHighRisk ? '#f1aeb5' : '#ffe69c'}`,
+                borderLeft: `4px solid ${isHighRisk ? '#dc3545' : '#f59e0b'}`,
+              }}
+            >
+              <div className="d-flex justify-content-between align-items-start gap-2 mb-2">
+                <div>
+                  <div className="fw-bold text-dark" style={{ fontSize: '13.5px' }}>
+                    {riskNotification.title}
+                  </div>
+                  <div className="small text-secondary mt-1" style={{ fontSize: '12.5px' }}>
+                    {riskNotification.message}
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setShowRiskDetail(false)}
+                  className="btn btn-outline-secondary btn-sm rounded-1 px-2 py-0 flex-shrink-0"
+                  style={{ fontSize: '11.5px' }}
+                >
+                  Thu gọn
+                </button>
+              </div>
+
+              {riskItems.length > 0 ? (
+                <div className="d-flex flex-column gap-2 mt-2">
+                  {riskItems.map((item, idx) => {
+                    const quickAction = getRiskQuickAction(item.feature);
+                    return (
+                      <div
+                        key={`${item.feature}-${idx}`}
+                        className="bg-white border rounded-1 p-2 px-3"
+                      >
+                        <div className="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                          <span className="fw-semibold text-dark" style={{ fontSize: '12.5px' }}>
+                            {idx + 1}. {item.label}
+                          </span>
+                          <div className="d-flex align-items-center gap-2">
+                            {typeof item.impactPct === 'number' && item.impactPct > 0 && (
+                              <span
+                                className="badge rounded-1 fw-normal"
+                                style={{
+                                  backgroundColor: '#fee2e2',
+                                  color: '#991b1b',
+                                  fontSize: '11px',
+                                }}
+                              >
+                                +{item.impactPct}% rủi ro
+                              </span>
+                            )}
+                            {quickAction && (
+                              <button
+                                type="button"
+                                onClick={() => setActiveTab(quickAction.tab)}
+                                className="btn btn-link p-0 text-decoration-none fw-semibold"
+                                style={{ fontSize: '11.5px' }}
+                              >
+                                {quickAction.label} →
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                        <div className="text-dark" style={{ fontSize: '12.5px' }}>
+                          <strong>Vấn đề:</strong> {item.issue}
+                        </div>
+                        <div className="mt-1" style={{ fontSize: '12.5px', color: '#0f5132' }}>
+                          <strong>Cách khắc phục:</strong> {item.action}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              ) : (
+                <div className="small text-secondary mt-2" style={{ fontSize: '12.5px' }}>
+                  Hãy chủ động trao đổi với giảng viên để được tư vấn lộ trình ôn tập phù hợp.
+                </div>
+              )}
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Lưới Thống kê 4 Thẻ */}
